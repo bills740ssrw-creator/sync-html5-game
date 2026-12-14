@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AgriSignal">
+  <rect width="64" height="64" rx="14" fill="#2e6b46"/>
+  <!-- leaf -->
+  <path d="M20 44C20 29.5 30.5 19.5 46 18c-1.6 15.5-11.5 26-26 26z" fill="#e9f0e4"/>
+  <path d="M23 41c7.5-7 14-13.5 19.5-19.5" stroke="#2e6b46" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <!-- signal arcs -->
+  <path d="M12 53c3.3-3.3 6.7-3.3 10 0s6.7 3.3 10 0 6.7-3.3 10 0 6.7 3.3 10 0" stroke="#a9c8a2" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.9"/>
+</svg>

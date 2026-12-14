@@ -1,0 +1,76 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agrisignal"
+version = "0.1.0"
+description = "AgriSignal — global agricultural intelligence and early-warning platform (modular monolith runtime)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "SQLAlchemy>=2.0.36",
+    "alembic>=1.14",
+    "GeoAlchemy2>=0.15",
+    "Shapely>=2.0",
+    "psycopg[binary]>=3.2",
+    "structlog>=24.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.27",
+    "ruff>=0.7",
+    "mypy>=1.13",
+]
+
+# Single installable runtime for the modular monolith: the API app, all worker
+# modules and the first-party Python packages share one environment and one
+# dependency set. Splitting into independently published distributions is a
+# deliberate later decision (see docs/ARCHITECTURE.md).
+[tool.setuptools.packages.find]
+where = ["apps/api", "workers", "packages"]
+include = [
+    "app*",
+    "ingestion*",
+    "satellite*",
+    "weather*",
+    "crop_models*",
+    "risk_engine*",
+    "advisory*",
+    "crop_catalogue*",
+    "shared_types*",
+]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "apps/api/tests",
+    "packages/shared_types/tests",
+    "packages/crop_catalogue/tests",
+    "tests",
+]
+pythonpath = ["apps/api", "workers", "packages"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: requires a live PostgreSQL+PostGIS database (skipped otherwise)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["apps/api", "workers", "packages", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+no_implicit_optional = true
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
