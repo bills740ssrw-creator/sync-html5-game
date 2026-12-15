@@ -12,12 +12,18 @@ anyio==4.16.0
     #   httpx
     #   starlette
     #   watchfiles
+argon2-cffi==25.1.0
+    # via agrisignal (pyproject.toml)
+argon2-cffi-bindings==26.2.0
+    # via argon2-cffi
 ast-serialize==0.13.1
     # via mypy
 certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
+cffi==2.1.1
+    # via argon2-cffi-bindings
 click==8.5.1
     # via uvicorn
 colorama==0.4.6 ; sys_platform == 'win32'
@@ -74,6 +80,8 @@ psycopg==3.3.10
     #   huey
 psycopg-binary==3.3.10 ; implementation_name != 'pypy'
     # via psycopg
+pycparser==3.12 ; implementation_name != 'PyPy'
+    # via cffi
 pydantic==2.14.4
     # via
     #   agrisignal (pyproject.toml)
@@ -85,6 +93,8 @@ pydantic-settings==2.16.4
     # via agrisignal (pyproject.toml)
 pygments==2.21.0
     # via pytest
+pyjwt==2.15.1
+    # via agrisignal (pyproject.toml)
 pytest==9.2.0
     # via agrisignal (pyproject.toml)
 python-dotenv==1.2.4

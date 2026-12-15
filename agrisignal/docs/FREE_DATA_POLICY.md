@@ -1,11 +1,13 @@
 # Free-data policy and provider shortlist (Milestone 2 candidates)
 
 - **Status:** Policy accepted; provider access facts verified against provider
-  documentation on **2026-12-15**.
+  documentation on **2026-12-15**. **NASA POWER is now integrated** (adapter,
+  parameter catalogue and ingestion task live in `workers/ingestion/`); the
+  remaining providers are still candidates and are *not* implemented.
 - **Scope:** Which external data sources AgriSignal may depend on, what they
   cost, and what their limits are.
-- **Not in scope:** live provider integrations, ingestion code, credentials.
-  Those belong to Milestone 2 and are explicitly *not* started here.
+- **Integration status:** only NASA POWER has an adapter. There are no stub or
+  placeholder adapters for FIRMS, GIBS, Sentinel-2 or SMAP.
 
 ## 1. Principles
 
@@ -33,23 +35,34 @@
 
 ## 2. Candidate providers (Milestone 2 shortlist)
 
-### 2.1 NASA POWER — daily/sub-daily agro-meteorology
+### 2.1 NASA POWER — daily/sub-daily agro-meteorology (**integrated**)
 
 | Aspect | Detail |
 | --- | --- |
 | Organisation | NASA Langley Research Center (POWER Project) |
 | Data | Reanalysis-based solar and meteorological parameters (temperature, precipitation, humidity, wind, solar radiation, albedo) |
-| Resolution | Grid-based; **~0.5° × 0.5°** for most parameters (coarse — regional, not field-scale) |
-| Temporal coverage | Multi-decade record from **1981** onward for the core parameters; sub-daily (hourly) series for the atmospheric subset |
-| Temporal granularity | Daily and hourly |
-| Access | Public **REST API** — **no API key required**. Also Data Access Viewer (DAV), GIS/Image Services, and a full datastore on AWS (paths changed in Data v10) |
-| Quota | No hard numeric quota is published for the API. Treat it as **rate-limited**: cache aggressively, batch requests, use regional requests instead of per-point calls, and back off on 429/5xx |
-| Licence | NASA open data policy; free with attribution/citation requested |
-| Known limitations | Coarse spatial resolution (≈50 km) — **not** suitable for plot-scale decisions; some parameters have shorter records than others; values are modelled/reanalysis, not in-situ measurements |
+| Resolution | Grid-based and **per parameter family**: meteorology **0.5° lat × 0.625° lon** (~55 × 65 km), solar **1° × 1°** (~111 km), TEMPO albedo 0.02° (North America only) — coarse, regional, never field-scale |
+| Temporal coverage | Meteorology from **1981-01-01**, solar from **1984-01-01**; the public hourly API starts **2001-01-01**; the default precomputed climatology covers **2001–2025** (the point endpoint accepts a custom period) |
+| Temporal granularity | Daily, monthly (+ annual), climatology; hourly is published but **not ingested** in this milestone |
+| Access | Public **REST API** — **no API key required**. The agricultural community is selected with `community=AG`. Also Data Access Viewer (DAV), GIS/Image Services, and a full datastore on AWS (paths changed in Data v10) |
+| Quota | No numeric quota is published. HTTP 429 is defined and NASA states that excessive synchronous requests may be blocked. Limits that *are* published: **at most 20 parameters per point request**, **one parameter per regional request**, and a warning against requesting finer than ~0.5° (~50 km). Treat it as **rate-limited**: cache aggressively, batch requests, use regional requests instead of per-point calls, and back off on 429/5xx |
+| Licence | **CC BY 4.0**. NASA requests that the POWER project is cited, including the service name, the version number and the date accessed |
+| Known limitations | Coarse spatial resolution (≈50 km) — **not** suitable for plot-scale decisions; some parameters have shorter records than others; values are modelled/reanalysis, not in-situ measurements; missing values are the numeric fill value `-999.0` and must never be read as zero; the service publishes **no generation timestamp** |
 | AgriSignal use | Regional context and trend baselines; GDD inputs at coarse resolution; **never** the sole basis for a plot-level warning |
 
+Integration notes (verified against the live service on 2026-12-15): the
+working climatology routes are `/api/temporal/climatology/point` and
+`/api/temporal/climatology/regional` — the routes shown in parts of the
+documentation (`/api/temporal/monthly/climatology/...`) answer **HTTP 404**.
+`T2M_MAX` and `T2M_MIN` are **not** available hourly (HTTP 422) and `ALBEDO`
+is **hourly-only** (also HTTP 422 elsewhere). The point response is a hybrid
+GeoJSON document: the series sits under `properties.parameter` while `header`,
+`parameters`, `messages` and `times` are siblings at the top level. Details:
+[POWER_INTEGRATION.md](POWER_INTEGRATION.md).
+
 Reference: [NASA POWER documentation](https://power.larc.nasa.gov/docs/) ·
-[API getting started](https://power.larc.nasa.gov/docs/tutorials/api-getting-started/)
+[API getting started](https://power.larc.nasa.gov/docs/tutorials/api-getting-started/) ·
+[Referencing guide](https://power.larc.nasa.gov/docs/referencing/)
 
 ### 2.2 NASA FIRMS — active fire detections
 

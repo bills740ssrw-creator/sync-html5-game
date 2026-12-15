@@ -1,8 +1,8 @@
 # Data Sources
 
-Planned external data for AgriSignal. **Nothing here is integrated in
-Milestone 1** — this is the design contract future ingestion work must follow.
-Specifications below are the providers' *published* figures and must be
+External data for AgriSignal. **NASA POWER is integrated (Milestone 2)**; every
+other source below is still the design contract future ingestion work must
+follow. Specifications below are the providers' *published* figures and must be
 re-verified against official documentation at integration time (products
 change; e.g. Sentinel-1B failed in December 2021 and its return is not
 guaranteed).
@@ -13,6 +13,27 @@ guaranteed).
 > resolution, temporal coverage, licensing and limitations in
 > [FREE_DATA_POLICY.md](FREE_DATA_POLICY.md). "Free" there never means
 > "unlimited".
+
+## 0. Integrated: NASA POWER
+
+| Product | Use | Spatial | Temporal | Notes |
+| --- | --- | --- | --- | --- |
+| NASA POWER (AG community) | meteorological and solar context per field | 0.5° lat × 0.625° lon (meteorology), 1° × 1° (solar) | daily, monthly, climatology | No API key; reanalysis, **not** a forecast and **not** ground truth at the field |
+
+* Adapter: `workers/ingestion/providers/power.py`; parameter catalogue:
+  `workers/ingestion/providers/parameters.py`.
+* Full reference, including the verified parameter table, the response shape
+  confirmed against the live service and the reliability behaviour:
+  [POWER_INTEGRATION.md](POWER_INTEGRATION.md).
+* Every stored value carries provider, dataset, collection/API version,
+  request URL, retrieval timestamp, native unit, time standard and grid
+  elevation — the `-999.0` fill value becomes an explicit missing observation,
+  never a zero.
+* The adapter is the **only** implemented provider. FIRMS, GIBS, Sentinel-2
+  and SMAP are not implemented, and no placeholder adapter exists.
+* POWER point series are **not** converted into raster files: a point
+  observation has no raster representation, and manufacturing one would
+  fabricate spatial detail the product does not contain.
 
 ## 1. Planned integrations
 

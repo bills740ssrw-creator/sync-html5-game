@@ -1,30 +1,59 @@
 """Pydantic schemas forming the API contract layer (see docs/API.md)."""
 
-from datetime import datetime
-from typing import Literal
+from app.schemas.auth import (
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
+from app.schemas.common import ErrorBody, ErrorResponse, PageResponse
+from app.schemas.coverage import (
+    CoverageResponse,
+    DataFreshnessResponse,
+    SpatialCoverageResponse,
+    TemporalCoverageResponse,
+)
+from app.schemas.crop_cycle import CropCycleCreateRequest, CropCycleResponse
+from app.schemas.dataset import DatasetResponse
+from app.schemas.farm import FarmCreateRequest, FarmResponse, FarmUpdateRequest
+from app.schemas.field import FieldCreateRequest, FieldResponse
+from app.schemas.geo import GeoJsonPolygon
+from app.schemas.health import HealthResponse, ReadinessComponent, ReadinessResponse
+from app.schemas.ingestion import (
+    IngestionAttemptResponse,
+    IngestionJobDetailResponse,
+    IngestionJobResponse,
+    PowerIngestionRequest,
+)
+from app.schemas.observation import ObservationResponse
 
-from pydantic import BaseModel
-
-
-class HealthResponse(BaseModel):
-    """Liveness payload: the process is up and able to serve."""
-
-    status: Literal["ok"]
-    app: str
-    version: str
-    time: datetime
-
-
-class ReadinessComponent(BaseModel):
-    """Status of one dependency the API needs to serve real work."""
-
-    status: Literal["ok", "degraded", "not_configured"]
-    detail: str | None = None
-
-
-class ReadinessResponse(BaseModel):
-    """Readiness payload: aggregate dependency status, never throws on outage."""
-
-    status: Literal["ok", "degraded"]
-    version: str
-    components: dict[str, ReadinessComponent]
+__all__ = [
+    "CoverageResponse",
+    "CropCycleCreateRequest",
+    "CropCycleResponse",
+    "DataFreshnessResponse",
+    "DatasetResponse",
+    "ErrorBody",
+    "ErrorResponse",
+    "FarmCreateRequest",
+    "FarmResponse",
+    "FarmUpdateRequest",
+    "FieldCreateRequest",
+    "FieldResponse",
+    "GeoJsonPolygon",
+    "HealthResponse",
+    "IngestionAttemptResponse",
+    "IngestionJobDetailResponse",
+    "IngestionJobResponse",
+    "LoginRequest",
+    "ObservationResponse",
+    "PageResponse",
+    "PowerIngestionRequest",
+    "ReadinessComponent",
+    "ReadinessResponse",
+    "RegisterRequest",
+    "SpatialCoverageResponse",
+    "TemporalCoverageResponse",
+    "TokenResponse",
+    "UserResponse",
+]

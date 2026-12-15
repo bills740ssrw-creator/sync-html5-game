@@ -58,9 +58,7 @@ def test_from_postgis_ewkt_reads_x_as_longitude() -> None:
 
 def test_ewkt_round_trip_with_and_without_srid() -> None:
     assert from_postgis_ewkt(to_postgis_ewkt(LONDON)) == LONDON
-    assert from_postgis_ewkt("POINT (13.405 52.52)") == GeoPoint(
-        latitude=52.52, longitude=13.405
-    )
+    assert from_postgis_ewkt("POINT (13.405 52.52)") == GeoPoint(latitude=52.52, longitude=13.405)
 
 
 def test_ewkt_rejects_other_srids() -> None:

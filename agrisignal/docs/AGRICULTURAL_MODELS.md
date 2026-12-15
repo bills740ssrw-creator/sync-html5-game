@@ -1,8 +1,27 @@
 # Agricultural Models
 
-Scientific direction for AgriSignal's modelling milestones. **Milestone 1
-contains no models** — by design. This document defines what may be
-implemented, from where, and how it gets validated.
+Scientific direction for AgriSignal's modelling milestones. **Milestone 2
+still contains no models** — it delivers the data foundation (including NASA
+POWER observations) that the models will consume. This document defines what
+may be implemented, from where, and how it gets validated.
+
+## 0. What Milestone 2 does and does not provide
+
+- A crop cycle stores only what the user declared: crop identity, variety,
+  sowing and expected harvest dates and an operational status. **No base
+  temperature, no stage length, no yield parameter** is stored, because none
+  of them is verified with a citation yet (AGENTS.md §3).
+- NASA POWER observations are **inputs**, not model outputs. They are
+  reanalysis/modelled estimates of a ~50 km grid cell: they must never be
+  presented as measurements at the field, and never as a forecast.
+- POWER units are normalised once, in the provider layer (canonical units
+  such as `degC`, `mm/day`, `MJ/m2/day`), and the provider's native unit is
+  preserved beside every value.
+- A value that POWER could not supply (fill value `-999.0`) is stored as an
+  explicit missing observation with a `missing_data_reason`. Models must skip
+  such values and report the gap — they must never substitute zero.
+- Every POWER observation carries provenance, so a model output can state
+  which observations produced it and how old they are.
 
 ## 1. Governing integrity rules
 

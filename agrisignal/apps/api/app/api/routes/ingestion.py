@@ -1,0 +1,58 @@
+"""Ingestion request and job-status endpoints."""
+
+import uuid
+
+from fastapi import APIRouter, status
+
+from app.api.deps import CurrentUser, DbSession
+from app.schemas.ingestion import (
+    IngestionAttemptResponse,
+    IngestionJobDetailResponse,
+    IngestionJobResponse,
+    PowerIngestionRequest,
+)
+from app.services.ingestion import IngestionService
+
+router = APIRouter(prefix="/ingestion", tags=["ingestion"])
+
+
+@router.post("/power", status_code=status.HTTP_202_ACCEPTED, response_model=IngestionJobResponse)
+def request_power_ingestion(
+    body: PowerIngestionRequest,
+    current_user: CurrentUser,
+    session: DbSession,
+) -> IngestionJobResponse:
+    """Request NASA POWER daily data and enqueue the background ingestion task."""
+    job = IngestionService(session).request_power_ingestion(
+        user_id=current_user.id,
+        field_id=body.field_id,
+        start_date=body.start_date,
+        end_date=body.end_date,
+        parameters=tuple(body.parameters) if body.parameters else None,
+    )
+
+    # Imported here because the worker imports API services; a module-level
+    # import would create an API/worker circular import.
+    from ingestion.tasks import ingest_power_daily
+
+    ingest_power_daily(str(job.id))
+    return IngestionJobResponse.model_validate(job)
+
+
+@router.get("/jobs/{job_id}", response_model=IngestionJobDetailResponse)
+def get_ingestion_job(
+    job_id: uuid.UUID,
+    current_user: CurrentUser,
+    session: DbSession,
+) -> IngestionJobDetailResponse:
+    """Return one of the authenticated user's ingestion jobs and its attempts."""
+    service = IngestionService(session)
+    job = service.get_job(job_id=job_id, owner_id=current_user.id)
+    job_response = IngestionJobResponse.model_validate(job)
+    return IngestionJobDetailResponse(
+        **job_response.model_dump(),
+        attempts=[
+            IngestionAttemptResponse.model_validate(attempt)
+            for attempt in service.list_attempts(job.id)
+        ],
+    )

@@ -1,38 +1,56 @@
 # Security
 
-Security posture for Milestone 1 (foundation) and the binding direction for
-later milestones. This file is part of Definition-of-Done for auth-related
-work.
+Security posture as of Milestone 2 and the binding direction for later
+milestones. This file is part of Definition-of-Done for auth-related work.
 
-## 1. Authentication (planned M5)
+## 1. Authentication (implemented in Milestone 2)
 
-- **Users**: OAuth2 password flow issuing short-lived JWT access tokens +
-  refresh tokens; passwords hashed with argon2id (never MD5/SHA/bcrypt-low).
-- **Machine clients**: tenant-scoped API keys (prefix `agri_`, hashed at rest,
-  displayed once), revocable, least privilege.
+- **Users**: `POST /api/v1/auth/register` and `POST /api/v1/auth/login` issue a
+  signed **HS256 JWT** access token; `GET /api/v1/auth/me` returns the
+  authenticated user. Passwords are hashed with **Argon2id**
+  (`argon2-cffi`) — never MD5/SHA/bcrypt-low — and the plaintext is never
+  stored, logged or returned. The signing key comes from
+  `AGRISIGNAL_AUTH_SECRET`; in production the API refuses to start while it is
+  missing or still the development default. The token lifetime is
+  `AGRISIGNAL_AUTH_TOKEN_TTL_MINUTES`.
+- Authentication failures are deliberately uniform: a missing, malformed,
+  expired or wrongly signed token all answer `401` with the same generic
+  message, so the API never discloses whether an account exists.
+- **Still planned:** OAuth2 password flow with refresh tokens, and
+  tenant-scoped API keys (prefix `agri_`, hashed at rest, displayed once,
+  revocable, least privilege) for machine clients.
 - **Provider access** (NASA/Copernicus credentials) never reaches the browser;
-  ingestion workers hold provider tokens server-side only.
-- No auth exists in Milestone 1 — only health endpoints, and this is stated
-  openly rather than implied.
+  ingestion workers hold provider tokens server-side only. NASA POWER needs no
+  credential at all.
 
 ## 2. Authorization
 
-- Roles: `farmer` < `agronomist` < `org_admin` < `platform_admin`.
-- All authorization is **tenant-scoped**: a request may only touch rows whose
-  `tenant_id` matches the principal, enforced in the data layer (§3) and
-  re-checked in services. Frontend checks are UX only, never a boundary.
+- Roles (planned): `farmer` < `agronomist` < `org_admin` < `platform_admin`.
+- **Implemented now:** ownership isolation. A farm, field, crop cycle,
+  observation or ingestion job is only reachable through its owner; the
+  constraint is part of the SQL statement, not a check performed afterwards
+  (`apps/api/app/db/repositories/`, pinned by `apps/api/tests/test_ownership.py`).
+- A resource belonging to somebody else answers **404, not 403**, so the API
+  never confirms that it exists.
+- Catalogue data (datasets, coverage) is readable by any authenticated user;
+  it contains no private farm data.
 - Deny by default; unknown role → deny; expired/revoked principal → 401.
 
 ## 3. Multi-tenant isolation
 
+- **Current model (Milestone 2): owner-scoped rows.** Farms, fields, crop
+  cycles and field observations are owned by a user; the owner filter lives in
+  the query itself.
 - Every tenant-owned table carries `tenant_id` (FK) — enforced by migration
-  review checklist.
+  review checklist (planned with the multi-tenant milestone).
 - **Postgres Row-Level Security** as the backstop: sessions
   `SET app.tenant_id` after authentication; policies restrict by it. The
   application-level scoping is still required (defence in depth).
 - Unknown-tenant IDs return 404 (not 403) to avoid existence leaks.
 - Isolation tests are part of M5 acceptance: cross-tenant read/write attempts
-  must fail in integration tests.
+  must fail in integration tests. The owner-scoped equivalent already ships as
+  unit tests (`apps/api/tests/test_ownership.py`) and as a database test
+  (`tests/integration/test_database_integration.py`).
 
 ## 4. Secrets management
 

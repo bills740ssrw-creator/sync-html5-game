@@ -29,6 +29,8 @@ next-env.d.ts
 # --- Databases / local artifacts ---
 *.sqlite3
 *.db
+# Local cache and object-storage roots (POWER response cache, raster objects)
+var/
 
 # --- Editors & OS ---
 .idea/

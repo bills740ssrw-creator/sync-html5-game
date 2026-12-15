@@ -4,10 +4,13 @@ Global agricultural intelligence and early-warning platform: satellite
 observations, meteorological data and agricultural models turned into
 actionable, understandable recommendations for farmers.
 
-**Status: Milestone 1 — engineering foundation.** The backend and frontend
-skeletons run, tests pass, and the structure below is in place. Agronomic
-data, ingestion and models are deliberately **not** implemented yet (see
-`docs/AGRICULTURAL_MODELS.md` for why).
+**Status: Milestone 2 — data foundation.** The engineering skeleton (M1) plus
+the first end-to-end data path: the observation/coverage schema, a reusable
+provider abstraction with a **NASA POWER** adapter, a local raster/object
+storage backend, a Huey ingestion worker and the versioned `/api/v1` HTTP
+surface. Agronomic **models** are deliberately not implemented yet (see
+`docs/AGRICULTURAL_MODELS.md` for why). No other provider exists in the code:
+FIRMS, GIBS, Sentinel-2 and SMAP are still candidates, not placeholders.
 
 ## Repository structure
 
@@ -28,17 +31,25 @@ agrisignal/
 │   └── web/                  # Next.js 15 + TS + Tailwind v4 + shadcn-style UI
 │       └── src/              # app router, components/ui, lib, PWA manifest
 ├── workers/                  # background modules (same runtime; see workers/README.md)
-│   ├── ingestion/  satellite/  weather/  crop_models/  risk_engine/  advisory/
+│   ├── ingestion/            # provider abstraction + NASA POWER adapter + Huey task
+│   │   ├── providers/        # base contract, POWER adapter, catalogue, cache, rate limit
+│   │   ├── tasks.py          # Huey task (retry, backoff, idempotency)
+│   │   └── main.py           # worker entrypoint (python -m ingestion.main)
+│   ├── satellite/  weather/  crop_models/  risk_engine/  advisory/
 ├── packages/
 │   ├── crop_catalogue/       # crop categories + registry (no uncited parameters)
-│   ├── shared_types/         # GeoPoint (EPSG:4326), provenance types
+│   ├── shared_types/         # GeoPoint/GeoPolygon (EPSG:4326), provenance types
+│   ├── raster_storage/       # StorageBackend contract + local filesystem backend
 │   └── api_client/           # typed TS client for the API
 ├── infrastructure/
 │   ├── docker/               # api.Dockerfile, web.Dockerfile
 │   └── database/init/        # PostGIS bootstrap SQL
 ├── docs/                     # ARCHITECTURE, DATA_SOURCES, AGRICULTURAL_MODELS, API, SECURITY
 │   ├── adr/                  # ADR-0008..0011: raster, coordinates, queue, schema
-│   └── FREE_DATA_POLICY.md   # provider shortlist, quotas, licences (M2 candidates)
+│   ├── POWER_INTEGRATION.md  # NASA POWER reference (verified against the live API)
+│   ├── DATABASE_SCHEMA.md    # every table, constraint and index
+│   ├── WINDOWS_DEVELOPMENT.md # Windows-native setup and commands (no Docker needed)
+│   └── FREE_DATA_POLICY.md   # provider shortlist, quotas, licences
 ├── tests/
 │   ├── integration/          # DB-backed tests (skip without a database)
 │   └── end_to_end/           # planned (see README inside)
@@ -78,7 +89,10 @@ cd apps/api
 ..\..\.venv\Scripts\python -m uvicorn app.main:app --reload
 cd ../..
 
-# 5. Frontend  -> http://localhost:3000
+# 5. Run the ingestion worker (separate process, talks to the DB only)
+.\.venv\Scripts\python -m ingestion.main
+
+# 6. Frontend  -> http://localhost:3000
 pnpm install
 pnpm dev:web
 ```
@@ -98,11 +112,14 @@ docker compose up --build
 
 ## Documentation
 
-- `docs/ARCHITECTURE.md` — system overview, boundaries, ADRs
+- `docs/ARCHITECTURE.md` — system overview, boundaries, ADRs, what M2 implements
 - `docs/adr/` — full ADR records (raster storage, coordinate conventions, task queue, observation schema)
-- `docs/DATA_SOURCES.md` — NASA/Copernicus plans, licensing, provenance rules
+- `docs/POWER_INTEGRATION.md` — NASA POWER adapter: endpoints, verified parameters, provenance, reliability
+- `docs/DATABASE_SCHEMA.md` — tables, constraints, indexes and the data-quality rules
+- `docs/WINDOWS_DEVELOPMENT.md` — Windows-native setup, migrations, worker and test commands
+- `docs/DATA_SOURCES.md` — integrated and planned sources, licensing, provenance rules
 - `docs/FREE_DATA_POLICY.md` — provider shortlist for M2 with access, quotas, licences
 - `docs/AGRICULTURAL_MODELS.md` — phenology, FAO-56, indices, validation rules
-- `docs/API.md` — versioning, auth plan, error envelope, conventions
+- `docs/API.md` — versioning, authentication, error envelope, endpoint catalogue
 - `docs/SECURITY.md` — authn/authz, tenancy, secrets, validation
 - `AGENTS.md` — coding rules and scientific-integrity requirements

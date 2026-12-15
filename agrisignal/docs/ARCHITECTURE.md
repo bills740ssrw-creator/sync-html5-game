@@ -1,7 +1,9 @@
 # AgriSignal Architecture
 
-Status: Milestone 1 (engineering foundation). This document describes what is
-built **and** the direction later milestones follow, so new code has a target.
+Status: Milestone 2 (M2.1 + M2.2 implemented — schema, NASA POWER ingestion,
+storage abstraction, Huey worker, `/api/v1` endpoints). This document
+describes what is built **and** the direction later milestones follow, so new
+code has a target.
 
 ## 1. System overview
 
@@ -112,18 +114,89 @@ Full records for the decisions below live in [`docs/adr/`](adr/README.md):
   dependency). Covers worker lifecycle, scheduling, retry/backoff,
   idempotency, failure handling and observability.
   See [docs/adr/0010-task-queue-huey.md](adr/0010-task-queue-huey.md).
-- **ADR-011 — Observation and coverage schema (proposed).** Design for
-  `datasets`, `raster_assets`, `observations`, spatial/temporal coverage,
-  quality metadata, units, processing level, acquisition vs. ingestion
-  timestamps, provenance identifiers and explicit missing-data states.
-  **Not yet implemented** — no migration exists.
+- **ADR-011 — Observation and coverage schema.** Design for `datasets`,
+  `raster_assets`, `observations`, spatial/temporal coverage, quality
+  metadata, units, processing level, acquisition vs. ingestion timestamps,
+  provenance identifiers and explicit missing-data states.
+  **Implemented in Milestone 2** — migration `0002_milestone2_core` creates
+  the 16 new tables; `apps/api/tests/test_migration_parity.py` verifies the
+  migration against the ORM metadata on every test run.
   See [docs/adr/0011-observation-coverage-schema.md](adr/0011-observation-coverage-schema.md).
 
-## 5. Repository layout
+## 5. Milestone 2: what is implemented
+
+### 5.1 Data model
+
+`apps/api/app/db/models/` now holds 17 tables (see
+[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)). Ownership is a chain —
+`users → farms → fields → crop_cycles` — and every private read is filtered by
+owner in SQL, not checked afterwards. Three rules are enforced by the
+database itself: a missing observation needs a `missing_data_reason`, a
+present value needs a unit, and every observation needs provenance. Raster
+payloads never enter PostgreSQL: `raster_assets` stores an object key, a
+checksum and a footprint only.
+
+### 5.2 Provider abstraction and NASA POWER
+
+`workers/ingestion/providers/` implements the ADR-003 contract: configuration,
+dataset discovery, coverage discovery, retrieval, response validation,
+provenance generation, rate limiting, retries with exponential backoff and
+error classification (transient / permanent / authentication). **Only NASA
+POWER is implemented** — there are no stubs for FIRMS, GIBS, Sentinel-2 or
+SMAP, and no fake providers anywhere in the tree.
+
+The POWER adapter is written against the official public API (no key
+required, `community=AG`). It stores the provider's native unit alongside the
+normalised unit, records `-999.0` fill values as explicit missing
+observations (never zero), and labels every value as a reanalysis estimate of
+a ~50 km grid cell — not a measurement at the field and not a forecast. The
+full reference, including the verified parameter table and the response shape
+confirmed against the live service, is in
+[POWER_INTEGRATION.md](POWER_INTEGRATION.md).
+
+### 5.3 Storage and queue
+
+`packages/raster_storage/` implements the ADR-008 contract
+(`StorageBackend`) with a local-filesystem backend for development and tests:
+unique object keys, SHA-256 checksums verified on read, persisted metadata,
+and path-traversal-safe key handling. POWER point observations are **not**
+converted into COG files — there is nothing raster-shaped in a point series.
+
+`app/core/queue.py` configures Huey with PostgreSQL storage (ADR-010). The
+queue instance is created lazily and never connects while it is constructed;
+the queue tables are created idempotently at worker start-up. The ingestion
+task (`workers/ingestion/tasks.py`) retries three times with exponential
+backoff, records every attempt in `ingestion_attempts`, and is idempotent:
+the job carries a deterministic natural key and every observation carries a
+deterministic idempotency key.
+
+### 5.4 HTTP API
+
+`/api/v1` exposes authentication (Argon2id + signed HS256 JWTs), farms,
+fields, crop cycles, datasets, observations, coverage and ingestion.
+Pagination is applied to every collection, coordinates are exchanged through
+the shared GeoJSON helpers (longitude-first), and the API never exposes
+another user's farm data: a request for a foreign resource answers `404`,
+not `403`, so existence is not disclosed.
+
+### 5.5 Deliberate boundary exceptions
+
+Two imports cross the "workers never serve the API" line, and both are
+deliberate and documented:
+
+1. the API imports `ingestion.tasks` **only** to enqueue the worker task;
+2. the API imports the POWER parameter catalogue to validate the requested
+   parameters, so the API and the worker can never disagree about which
+   parameters exist.
+
+Neither import gives the API any provider internals: all HTTP calls, parsing
+and retry logic stay inside `workers/ingestion/providers/`.
+
+## 6. Repository layout
 
 See the root `README.md` for the annotated tree and local run commands.
 
-## 6. Frontend architecture (foundation)
+## 7. Frontend architecture (foundation)
 
 - Next.js App Router, TypeScript strict, Tailwind CSS v4.
 - Design tokens defined once in `globals.css` (OKLCH, shadcn/ui token
@@ -134,10 +207,19 @@ See the root `README.md` for the annotated tree and local run commands.
   deferred until there is real content to cache (a prematurely cached shell
   would show stale advisories — unacceptable for warnings).
 
-## 7. Planned evolution
+## 8. Planned evolution
 
-1. **M2 — Data ingestion:** provider adapters (Earthdata, Copernicus), provenance-complete storage, coverage tables. Provider shortlist and access limits: [docs/FREE_DATA_POLICY.md](FREE_DATA_POLICY.md). Storage layout: [ADR-008](adr/0008-raster-storage.md); schema: [ADR-011](adr/0011-observation-coverage-schema.md).
+1. **M2 — Data ingestion (partly delivered).** M2.1 and M2.2 are implemented:
+   the observation/coverage schema, the provider abstraction, the NASA POWER
+   adapter, the storage abstraction, the Huey worker and the `/api/v1`
+   endpoints. **Not started, and not to be started without approval:** the
+   remaining providers (FIRMS, GIBS, Sentinel-2, SMAP) and the
+   object-storage backend implementation.
+   Provider shortlist and access limits:
+   [docs/FREE_DATA_POLICY.md](FREE_DATA_POLICY.md). Storage layout:
+   [ADR-008](adr/0008-raster-storage.md); schema:
+   [ADR-011](adr/0011-observation-coverage-schema.md).
 2. **M3 — Crop models:** GDD phenology, FAO-56 water balance with worked-example tests.
 3. **M4 — Risk engine + advisories:** threshold rules, templated multilingual advisories.
 4. **M5 — Accounts:** tenancy, RLS-based isolation, auth (docs/SECURITY.md).
-5. **Beyond:** API client generation from OpenAPI, import-linter CI gate, object-storage backend implementation. The task queue is **decided** (Huey + PostgreSQL, [ADR-010](adr/0010-task-queue-huey.md)) — workers are not implemented yet and land with M2.
+5. **Beyond:** API client generation from OpenAPI, import-linter CI gate, object-storage backend implementation. The task queue is **decided and implemented** (Huey + PostgreSQL, [ADR-010](adr/0010-task-queue-huey.md)).

@@ -107,8 +107,45 @@ def test_production_accepts_strong_database_url(monkeypatch: pytest.MonkeyPatch)
         "AGRISIGNAL_DATABASE_URL",
         "postgresql+psycopg://agri_app:S7rong-Passw0rd@db:5432/agrisignal",
     )
+    monkeypatch.setenv("AGRISIGNAL_AUTH_SECRET", "a-strong-random-signing-key")
     settings = _settings()
     assert settings.database_url is not None
+
+
+def test_production_requires_an_auth_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Token signing must never fall back to the development key in production."""
+    monkeypatch.setenv("AGRISIGNAL_ENV", "production")
+    monkeypatch.setenv(
+        "AGRISIGNAL_DATABASE_URL",
+        "postgresql+psycopg://agri_app:S7rong-Passw0rd@db:5432/agrisignal",
+    )
+    monkeypatch.delenv("AGRISIGNAL_AUTH_SECRET", raising=False)
+    with pytest.raises(ValidationError, match="AGRISIGNAL_AUTH_SECRET"):
+        _settings()
+
+
+def test_production_rejects_the_development_auth_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGRISIGNAL_ENV", "production")
+    monkeypatch.setenv(
+        "AGRISIGNAL_DATABASE_URL",
+        "postgresql+psycopg://agri_app:S7rong-Passw0rd@db:5432/agrisignal",
+    )
+    monkeypatch.setenv("AGRISIGNAL_AUTH_SECRET", "dev-insecure-change-me")
+    with pytest.raises(ValidationError, match="AGRISIGNAL_AUTH_SECRET"):
+        _settings()
+
+
+def test_power_provider_settings_have_safe_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The NASA POWER adapter talks to the official public endpoint by default."""
+    settings = _settings()
+    assert settings.power_base_url == "https://power.larc.nasa.gov"
+    assert settings.power_community == "AG"
+    assert settings.power_timeout_seconds > 0
+    assert settings.power_max_retries >= 1
+    assert settings.power_cache_ttl_seconds > 0
+    assert settings.raster_storage_backend == "local"
 
 
 def test_development_keeps_allow_weak_password(monkeypatch: pytest.MonkeyPatch) -> None:

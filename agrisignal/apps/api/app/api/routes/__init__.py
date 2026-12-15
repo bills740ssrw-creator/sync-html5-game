@@ -1,8 +1,5 @@
-"""API route aggregation. Every route is mounted under the v1 prefix."""
+"""HTTP route modules.
 
-from fastapi import APIRouter
-
-from app.api.routes import health
-
-api_router = APIRouter()
-api_router.include_router(health.router)
+The aggregate router lives in :mod:`app.api.router` so route modules remain
+independent and can be imported without circular imports.
+"""

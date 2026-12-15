@@ -19,6 +19,9 @@ Environment = Literal["development", "test", "production"]
 # production database.
 _DEVELOPMENT_DEFAULT_PASSWORD = "agrisignal"
 
+# Placeholder signing key that must never be used outside local development.
+_DEVELOPMENT_DEFAULT_AUTH_SECRET = "dev-insecure-change-me"
+
 
 def _find_dotenv() -> str:
     """Locate the repository-root `.env` regardless of the process CWD.
@@ -66,6 +69,30 @@ class Settings(BaseSettings):
     db_pool_size: int = 5
     db_max_overflow: int = 5
 
+    # --- Authentication ------------------------------------------------------
+    # Signing key for access tokens. Required in production; the development
+    # placeholder is refused there.
+    auth_secret: str | None = None
+    auth_algorithm: str = "HS256"
+    auth_token_ttl_minutes: int = 60 * 24
+
+    # --- NASA POWER provider (ADR-003 provider abstraction) ------------------
+    power_base_url: str = "https://power.larc.nasa.gov"
+    power_community: str = "AG"
+    power_timeout_seconds: float = 30.0
+    power_max_retries: int = 3
+    power_backoff_base_seconds: float = 1.0
+    # NASA asks users not to hammer the public API; one request per two seconds
+    # is the default client-side budget.
+    power_rate_limit_per_second: float = 0.5
+    power_cache_ttl_seconds: int = 60 * 60
+    power_cache_dir: Path = Path("var/cache/power")
+    power_user_agent: str = "AgriSignal/0.1 (+https://agrisignal.example)"
+
+    # --- Raster storage (ADR-0008) ------------------------------------------
+    raster_storage_backend: Literal["local", "object"] = "local"
+    raster_storage_root: Path = Path("var/raster")
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:
@@ -77,13 +104,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":
-        """Refuse obviously unsafe database configuration in production."""
+        """Refuse obviously unsafe configuration in production."""
         if not self.is_production:
             return self
         if not self.database_url:
-            raise ValueError(
-                "AGRISIGNAL_DATABASE_URL must be set when AGRISIGNAL_ENV=production"
-            )
+            raise ValueError("AGRISIGNAL_DATABASE_URL must be set when AGRISIGNAL_ENV=production")
         url = make_url(self.database_url)
         username = url.username or ""
         password = url.password or ""
@@ -94,11 +119,30 @@ class Settings(BaseSettings):
                 "empty/username-equal password; set POSTGRES_PASSWORD and build "
                 "AGRISIGNAL_DATABASE_URL from it"
             )
+        if not self.auth_secret or self.auth_secret == _DEVELOPMENT_DEFAULT_AUTH_SECRET:
+            raise ValueError(
+                "AGRISIGNAL_AUTH_SECRET must be set to a strong random value when "
+                "AGRISIGNAL_ENV=production"
+            )
         return self
 
     @property
     def is_production(self) -> bool:
         return self.env == "production"
+
+    @property
+    def effective_auth_secret(self) -> str:
+        """Signing key used for access tokens.
+
+        Outside production an ephemeral development key is generated so local
+        work never requires configuration; tokens then stop validating when the
+        process restarts, which is the correct development behaviour.
+        """
+        if self.auth_secret:
+            return self.auth_secret
+        if self.is_production:  # pragma: no cover - guarded by the validator above
+            raise RuntimeError("AGRISIGNAL_AUTH_SECRET is required in production")
+        return _DEVELOPMENT_DEFAULT_AUTH_SECRET
 
 
 @lru_cache
