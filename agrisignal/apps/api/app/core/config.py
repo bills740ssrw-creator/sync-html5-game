@@ -6,12 +6,34 @@ never hard-coded — see `.env.example` and docs/SECURITY.md.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 Environment = Literal["development", "test", "production"]
+
+# Local default from .env.example / docker-compose.yml — must never reach a
+# production database.
+_DEVELOPMENT_DEFAULT_PASSWORD = "agrisignal"
+
+
+def _find_dotenv() -> str:
+    """Locate the repository-root `.env` regardless of the process CWD.
+
+    The documented quickstart runs `uvicorn` and `alembic` from `apps/api`, so
+    a CWD-relative ".env" would silently miss the repository root file. We walk
+    up from this source file to the directory containing `pyproject.toml`.
+    For installs whose source is not the repository (e.g. a Docker image where
+    the package lives in site-packages), no marker is found and the previous
+    CWD-relative behaviour is kept — the container reads /opt/agrisignal/.env.
+    """
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "pyproject.toml").is_file():
+            return str(parent / ".env")
+    return ".env"
 
 
 class Settings(BaseSettings):
@@ -19,7 +41,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="AGRISIGNAL_",
-        env_file=".env",
+        env_file=_find_dotenv(),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -52,6 +74,27 @@ class Settings(BaseSettings):
         if upper not in allowed:
             raise ValueError(f"log_level must be one of {sorted(allowed)}")
         return upper
+
+    @model_validator(mode="after")
+    def _validate_production_secrets(self) -> "Settings":
+        """Refuse obviously unsafe database configuration in production."""
+        if not self.is_production:
+            return self
+        if not self.database_url:
+            raise ValueError(
+                "AGRISIGNAL_DATABASE_URL must be set when AGRISIGNAL_ENV=production"
+            )
+        url = make_url(self.database_url)
+        username = url.username or ""
+        password = url.password or ""
+        weak_passwords = {"", _DEVELOPMENT_DEFAULT_PASSWORD, username}
+        if password in weak_passwords:
+            raise ValueError(
+                "production database must not use the development default or "
+                "empty/username-equal password; set POSTGRES_PASSWORD and build "
+                "AGRISIGNAL_DATABASE_URL from it"
+            )
+        return self
 
     @property
     def is_production(self) -> bool:
