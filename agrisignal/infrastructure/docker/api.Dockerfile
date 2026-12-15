@@ -21,6 +21,10 @@ COPY packages/shared_types ./packages/shared_types
 
 RUN pip install --no-cache-dir .
 
+# Run as an unprivileged user (audit M2). The image needs no runtime writes.
+RUN useradd --create-home --uid 10001 appuser
+USER appuser
+
 EXPOSE 8000
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

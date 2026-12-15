@@ -22,5 +22,9 @@ ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 RUN pnpm --filter @agrisignal/web build
 
+# Run as the image's unprivileged `node` user (audit M2).
+RUN chown -R node:node /repo
+USER node
+
 EXPOSE 3000
 CMD ["pnpm", "--filter", "@agrisignal/web", "start"]

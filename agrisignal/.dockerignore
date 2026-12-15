@@ -1,0 +1,58 @@
+# Keep Docker build contexts minimal and secret-free.
+# Build contexts are sent to the Docker daemon in full — everything listed
+# here must never be needed inside an image build.
+
+# --- VCS ---
+.git/
+.gitattributes
+.gitignore
+
+# --- Python local environments, caches and build output ---
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+**/*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# --- Node / Next.js artifacts (rebuilt inside the image) ---
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+*.tsbuildinfo
+.eslintcache
+
+# --- Secrets & local configuration: never enter a build context ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+credentials*.json
+*_credentials*
+*secret*
+*.sqlite3
+*.db
+
+# --- Local data & docs not needed by image builds ---
+pgdata/
+agrisignal.egg-info/
+
+# --- Editors & OS noise ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
