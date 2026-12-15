@@ -19,6 +19,9 @@ dependencies = [
     "Shapely>=2.0",
     "psycopg[binary]>=3.2",
     "structlog>=24.4",
+    # Task queue (ADR-0010). The `postgres` extra pulls psycopg>=3.2, the same
+    # driver already used by SQLAlchemy — no second DB driver, no extra service.
+    "huey[postgres]>=3.5",
 ]
 
 [project.optional-dependencies]
