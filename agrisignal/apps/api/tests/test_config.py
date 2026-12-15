@@ -30,8 +30,11 @@ def test_invalid_log_level_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
         _settings()
 
 
-def test_database_url_is_optional() -> None:
+def test_database_url_is_optional(monkeypatch: pytest.MonkeyPatch) -> None:
     """The app must import and serve health endpoints without a database URL."""
+    # The test states its own premise: an ambient database URL in the
+    # environment (a developer machine or CI) must not change the outcome.
+    monkeypatch.delenv("AGRISIGNAL_DATABASE_URL", raising=False)
     settings = _settings()
     assert settings.database_url is None
 

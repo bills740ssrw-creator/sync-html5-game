@@ -36,6 +36,7 @@ from app.core.db import get_session_factory
 from app.core.errors import NotFoundError
 from app.core.logging import get_logger
 from app.core.queue import QUEUE_NAME, get_huey
+from app.db.geometry import point_from_geometry_value, polygon_ewkt_from_geometry_value
 from app.db.repositories.farms import FieldRepository
 from app.db.repositories.ingestion import IngestionRepository
 from app.services.datasets import DatasetService
@@ -49,7 +50,6 @@ from app.services.ingestion import (
 from ingestion.providers.cache import ResponseCache
 from ingestion.providers.power import PowerProvider
 from ingestion.providers.rate_limit import RateLimiter
-from shared_types.geo import from_postgis_ewkt
 
 logger = get_logger(__name__)
 
@@ -111,7 +111,7 @@ def run_power_ingestion(
         if job.requested_start is None or job.requested_end is None:
             raise NotFoundError(f"ingestion job {job_id} has no date range")
 
-        centroid = from_postgis_ewkt(str(field.centroid))
+        centroid = point_from_geometry_value(field.centroid)
         start_date = job.requested_start.date()
         end_date = job.requested_end.date()
         variables = (
@@ -180,7 +180,7 @@ def run_power_ingestion(
                 sources=result.coverage.sources,
                 status=result.coverage.status,
             ),
-            field_boundary_ewkt=str(field.boundary),
+            field_boundary_ewkt=polygon_ewkt_from_geometry_value(field.boundary),
         )
 
         duration_ms = int((time.monotonic() - started) * 1000)

@@ -48,6 +48,14 @@ GiST index, so the index is visible in the migration and in the ORM:
 Geometry(geometry_type="POLYGON", srid=4326, spatial_index=False)
 ```
 
+**Reading geometry back.** GeoAlchemy2 returns a `WKBElement` (hex EWKB) for a
+geometry column read from PostgreSQL — `str(value)` is *not* EWKT. Every read
+path therefore converts the value through `apps/api/app/db/geometry.py`, which
+decodes the WKB and hands the coordinates to the shared helpers
+(`packages/shared_types/geo.py`). The API and the ingestion worker both use
+that module, so a stored geometry always reaches the application as named
+longitude/latitude values.
+
 ## 2. Tables
 
 There are **17 tables**: `crops` comes from the initial migration, the other 16

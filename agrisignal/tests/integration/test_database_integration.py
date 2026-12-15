@@ -137,6 +137,12 @@ def test_owner_scoped_reads_never_return_another_users_farm(engine: Engine) -> N
     from app.db.repositories.farms import FarmRepository
 
     with Session(engine) as session:
+        # Start from a clean slate: a previous run that crashed before its
+        # cleanup must not make this test fail on the unique email.
+        session.execute(
+            text("DELETE FROM users WHERE email IN ('owner@example.test', 'other@example.test')")
+        )
+        session.commit()
         owner = session.execute(
             text(
                 "INSERT INTO users (id, email, password_hash, display_name, "
@@ -163,10 +169,18 @@ def test_owner_scoped_reads_never_return_another_users_farm(engine: Engine) -> N
         ).scalar_one()
         session.commit()
 
-        repository = FarmRepository(session)
-        assert repository.get_owned(farm_id, owner) is not None
-        # Another owner never receives the row — not even a redacted one.
-        assert repository.get_owned(farm_id, other) is None
+        try:
+            repository = FarmRepository(session)
+            assert repository.get_owned(farm_id, owner) is not None
+            # Another owner never receives the row — not even a redacted one.
+            assert repository.get_owned(farm_id, other) is None
+        finally:
+            # Leave the database as it was found, so the test can be run again.
+            session.execute(
+                text("DELETE FROM users WHERE id IN (:owner, :other)"),
+                {"owner": owner, "other": other},
+            )
+            session.commit()
 
 
 def test_huey_queue_tables_are_created_on_demand(engine: Engine) -> None:
