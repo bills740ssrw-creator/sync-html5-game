@@ -15,9 +15,11 @@ export interface ApiClientOptions {
   baseUrl?: string;
   /** Injectable fetch implementation (tests, server runtimes). */
   fetchImpl?: typeof fetch;
+  /** Per-request timeout in milliseconds (default: 15000). */
+  timeoutMs?: number;
 }
 
-/** Error raised for any non-2xx API response or network failure. */
+/** Error raised for any non-2xx API response, timeout or network failure. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -30,6 +32,20 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
   }
+}
+
+interface ErrorEnvelope {
+  error?: { code?: string; message?: string; details?: unknown };
+}
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+function requestSignal(timeoutMs: number): AbortSignal | undefined {
+  // AbortSignal.timeout is unavailable in some runtimes; degrade to no timeout.
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    return AbortSignal.timeout(timeoutMs);
+  }
+  return undefined;
 }
 
 export interface HealthResponse {
@@ -65,10 +81,12 @@ function defaultBaseUrl(): string {
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
 
   constructor(options: ApiClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? defaultBaseUrl()).replace(/\/+$/, "");
     this.fetchImpl = options.fetchImpl ?? fetch.bind(globalThis);
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   async health(): Promise<HealthResponse> {
@@ -94,29 +112,39 @@ export class ApiClient {
         method,
         headers: body === undefined ? undefined : { "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: requestSignal(this.timeoutMs),
       });
     } catch (cause) {
+      const name = (cause as { name?: string } | null)?.name;
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new ApiError(0, "timeout", `Request to ${path} timed out after ${this.timeoutMs}ms`);
+      }
       throw new ApiError(0, "network_error", `Request to ${path} failed: network unreachable`, {
         cause: String(cause),
       });
     }
 
     if (!response.ok) {
-      const message = await this.errorMessage(response);
-      throw new ApiError(response.status, `http_${response.status}`, message);
+      const envelope = await this.errorEnvelope(response);
+      throw new ApiError(
+        response.status,
+        envelope.error?.code ?? `http_${response.status}`,
+        envelope.error?.message ?? `Request failed with status ${response.status}`,
+        envelope.error?.details,
+      );
     }
     return (await response.json()) as T;
   }
 
-  private async errorMessage(response: Response): Promise<string> {
+  private async errorEnvelope(response: Response): Promise<ErrorEnvelope> {
     try {
-      const payload = (await response.json()) as { error?: { message?: string } };
-      if (typeof payload?.error?.message === "string") {
-        return payload.error.message;
+      const payload = (await response.json()) as ErrorEnvelope;
+      if (payload && typeof payload === "object" && "error" in payload) {
+        return payload;
       }
     } catch {
-      // Fall through to the generic message.
+      // Non-JSON error body — fall through to the generic message.
     }
-    return `Request failed with status ${response.status}`;
+    return {};
   }
 }
