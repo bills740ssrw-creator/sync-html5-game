@@ -7,6 +7,13 @@ re-verified against official documentation at integration time (products
 change; e.g. Sentinel-1B failed in December 2021 and its return is not
 guaranteed).
 
+> **Access, quota and licence shortlist:** the candidate providers for M2 —
+> NASA POWER, NASA FIRMS, NASA GIBS, the Copernicus Data Space Ecosystem and
+> NASA SMAP — are documented with their verified access requirements, quotas,
+> resolution, temporal coverage, licensing and limitations in
+> [FREE_DATA_POLICY.md](FREE_DATA_POLICY.md). "Free" there never means
+> "unlimited".
+
 ## 1. Planned integrations
 
 ### NASA (Earthdata)

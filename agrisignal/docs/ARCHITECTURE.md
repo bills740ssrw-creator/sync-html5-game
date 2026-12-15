@@ -95,6 +95,30 @@ with the first service extraction.
   (docs/API.md); the web app consumes the API through `packages/api_client`,
   never through direct DB access.
 
+Full records for the decisions below live in [`docs/adr/`](adr/README.md):
+
+- **ADR-008 — Raster storage: COG + object storage abstraction.** Rasters are
+  Cloud-Optimized GeoTIFFs held in object storage in production and on the
+  local filesystem in dev/test; PostGIS stores only metadata (footprint,
+  provenance, checksum, object reference). No paid object store is required.
+  See [docs/adr/0008-raster-storage.md](adr/0008-raster-storage.md).
+- **ADR-009 — Coordinate conventions and axis order.** WGS84 / EPSG:4326
+  everywhere; the API uses explicit named `latitude`/`longitude`; GeoJSON and
+  PostGIS geometry are longitude-first; conversion happens only in
+  `packages/shared_types/geo.py`, pinned by tests.
+  See [docs/adr/0009-coordinate-conventions.md](adr/0009-coordinate-conventions.md).
+- **ADR-010 — Task queue: Huey with PostgreSQL storage.** The same
+  PostgreSQL instance hosts the queue (psycopg 3, no extra service, no paid
+  dependency). Covers worker lifecycle, scheduling, retry/backoff,
+  idempotency, failure handling and observability.
+  See [docs/adr/0010-task-queue-huey.md](adr/0010-task-queue-huey.md).
+- **ADR-011 — Observation and coverage schema (proposed).** Design for
+  `datasets`, `raster_assets`, `observations`, spatial/temporal coverage,
+  quality metadata, units, processing level, acquisition vs. ingestion
+  timestamps, provenance identifiers and explicit missing-data states.
+  **Not yet implemented** — no migration exists.
+  See [docs/adr/0011-observation-coverage-schema.md](adr/0011-observation-coverage-schema.md).
+
 ## 5. Repository layout
 
 See the root `README.md` for the annotated tree and local run commands.
@@ -112,8 +136,8 @@ See the root `README.md` for the annotated tree and local run commands.
 
 ## 7. Planned evolution
 
-1. **M2 — Data ingestion:** provider adapters (Earthdata, Copernicus), provenance-complete storage, coverage tables.
+1. **M2 — Data ingestion:** provider adapters (Earthdata, Copernicus), provenance-complete storage, coverage tables. Provider shortlist and access limits: [docs/FREE_DATA_POLICY.md](FREE_DATA_POLICY.md). Storage layout: [ADR-008](adr/0008-raster-storage.md); schema: [ADR-011](adr/0011-observation-coverage-schema.md).
 2. **M3 — Crop models:** GDD phenology, FAO-56 water balance with worked-example tests.
 3. **M4 — Risk engine + advisories:** threshold rules, templated multilingual advisories.
 4. **M5 — Accounts:** tenancy, RLS-based isolation, auth (docs/SECURITY.md).
-5. **Beyond:** API client generation from OpenAPI, import-linter CI gate, task queue selection (e.g. Celery/Arq) only when scheduling complexity demands it.
+5. **Beyond:** API client generation from OpenAPI, import-linter CI gate, object-storage backend implementation. The task queue is **decided** (Huey + PostgreSQL, [ADR-010](adr/0010-task-queue-huey.md)) — workers are not implemented yet and land with M2.

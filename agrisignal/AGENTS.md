@@ -34,10 +34,19 @@ modifying code here.
   `packages/shared_types`: source attribution, observation timestamp,
   ingestion timestamp, units, quality. No bare floats from data sources.
 - **Coordinates are WGS84 / EPSG:4326.** Use `shared_types.GeoPoint`; never
-  pass raw lat/lon pairs through business code.
+  pass raw lat/lon pairs through business code. GeoJSON and PostGIS/WKT are
+  **longitude-first**; conversions go only through the helpers in
+  `packages/shared_types/geo.py` (ADR-009). Never hand-build a coordinate
+  string, and add a pinning test for any new conversion.
 - **Coverage is not uniform.** Never assume a location has data; check
   coverage metadata and degrade explicitly.
 - The web app never accesses the database directly; it uses `api_client`.
+- **Task queue: Huey with PostgreSQL storage** (ADR-010). The queue lives in
+  the same PostgreSQL instance; no extra broker service. Tasks must be
+  idempotent and must not be implemented before M2.
+- **Rasters: COG + storage abstraction** (ADR-008). Local filesystem for
+  dev/test, object storage in production; PostGIS holds metadata only. Never
+  store raster payloads in the database.
 
 ## 3. Scientific integrity (non-negotiable)
 
@@ -93,6 +102,9 @@ pnpm --filter @agrisignal/web build
   current lockfiles. Explain any new dependency in the milestone report.
 - Prefer small, well-maintained, FOSS libraries. Pin with `>=` floors in
   `pyproject.toml`; let lockfiles pin exact versions.
+- Python versions are pinned in `requirements.lock` (regenerate with
+  `uv pip compile pyproject.toml --all-extras --universal --python-version 3.12
+  --output-file requirements.lock`); JS versions in `pnpm-lock.yaml`.
 
 ## 7. Documentation
 

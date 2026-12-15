@@ -37,12 +37,16 @@ agrisignal/
 │   ├── docker/               # api.Dockerfile, web.Dockerfile
 │   └── database/init/        # PostGIS bootstrap SQL
 ├── docs/                     # ARCHITECTURE, DATA_SOURCES, AGRICULTURAL_MODELS, API, SECURITY
+│   ├── adr/                  # ADR-0008..0011: raster, coordinates, queue, schema
+│   └── FREE_DATA_POLICY.md   # provider shortlist, quotas, licences (M2 candidates)
 ├── tests/
 │   ├── integration/          # DB-backed tests (skip without a database)
 │   └── end_to_end/           # planned (see README inside)
-├── .env.example              # all configuration, documented
+├── .env.example              # all configuration, documented (never commit .env)
+├── .dockerignore             # keeps secrets, venvs and node_modules out of image builds
 ├── docker-compose.yml        # db (PostGIS) + api + web
 ├── pyproject.toml            # Python deps, pytest, ruff, mypy
+├── requirements.lock         # pinned Python dependency set (uv pip compile, universal)
 ├── AGENTS.md                 # rules for agents & engineers
 └── README.md
 ```
@@ -61,6 +65,9 @@ uv venv .venv --python 3.12        # or: python -m venv .venv
 uv pip install -e ".[dev]"         # or: .venv\Scripts\pip install -e ".[dev]"
 .venv\Scripts\python -m pytest     # unit tests (no DB needed)
 
+# For an exact, reproducible dependency set instead of the editable install:
+#   uv pip install -r requirements.lock
+
 # 3. Database schema (requires the Postgres URL from .env)
 cd apps/api
 ..\..\.venv\Scripts\alembic upgrade head
@@ -76,6 +83,11 @@ pnpm install
 pnpm dev:web
 ```
 
+**The root `.env` is found from any working directory.** The API resolves it by
+walking up from the source tree to the repository root, so the `cd apps/api`
+steps above (and Alembic) pick up the same configuration. Real environment
+variables always win over `.env` values.
+
 ## Docker Compose (db + api + web)
 
 ```bash
@@ -87,7 +99,9 @@ docker compose up --build
 ## Documentation
 
 - `docs/ARCHITECTURE.md` — system overview, boundaries, ADRs
+- `docs/adr/` — full ADR records (raster storage, coordinate conventions, task queue, observation schema)
 - `docs/DATA_SOURCES.md` — NASA/Copernicus plans, licensing, provenance rules
+- `docs/FREE_DATA_POLICY.md` — provider shortlist for M2 with access, quotas, licences
 - `docs/AGRICULTURAL_MODELS.md` — phenology, FAO-56, indices, validation rules
 - `docs/API.md` — versioning, auth plan, error envelope, conventions
 - `docs/SECURITY.md` — authn/authz, tenancy, secrets, validation
