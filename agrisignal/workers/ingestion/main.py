@@ -17,13 +17,20 @@ Options:
 from __future__ import annotations
 
 import argparse
-import sys
+import time
+from typing import Any
 
 from app.core.logging import configure_logging, get_logger
 from app.core.queue import ensure_queue_ready
 from ingestion.tasks import huey
 
 logger = get_logger(__name__)
+
+#: How long ``--once`` waits for the queue to drain before it gives up.
+ONCE_TIMEOUT_SECONDS = 300.0
+
+#: How often ``--once`` checks whether the queue is still empty.
+POLL_INTERVAL_SECONDS = 0.5
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -49,14 +56,41 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("worker.queue_ready", queue=huey.name)
         return 0
 
-    logger.info("worker.starting", queue=huey.name, immediate=huey.immediate)
+    # Huey runs its consumer through a separate object. The thread worker type
+    # is used because process mode is not supported on Windows.
+    consumer = huey.create_consumer(worker_type="thread")
+    logger.info(
+        "worker.starting",
+        queue=huey.name,
+        mode="once" if args.once else "continuous",
+    )
+
     if args.once:
-        huey.start()
-    else:
-        huey.start()
+        _drain_once(consumer)
+        logger.info("worker.stopped", queue=huey.name, pending=huey.pending_count())
+        return 0
+
+    # Blocks until the worker is interrupted (Ctrl+C).
+    consumer.run()
     logger.info("worker.stopped", queue=huey.name)
     return 0
 
 
+def _drain_once(consumer: Any) -> None:
+    """Run the queued jobs, then stop the consumer.
+
+    The consumer is started, the queue is polled until it is empty (or the
+    timeout elapses) and the consumer is then stopped gracefully, so a task
+    that is still running is allowed to finish.
+    """
+    consumer.start()
+    try:
+        deadline = time.monotonic() + ONCE_TIMEOUT_SECONDS
+        while huey.pending_count() > 0 and time.monotonic() < deadline:
+            time.sleep(POLL_INTERVAL_SECONDS)
+    finally:
+        consumer.stop(graceful=True)
+
+
 if __name__ == "__main__":  # pragma: no cover - process entry point
-    sys.exit(main())
+    raise SystemExit(main())
