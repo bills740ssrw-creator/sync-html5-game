@@ -36,4 +36,4 @@ def test_accepts_boundary_values() -> None:
 def test_points_are_immutable() -> None:
     point = GeoPoint(latitude=10.0, longitude=20.0)
     with pytest.raises(ValidationError):
-        point.latitude = 40.0  # type: ignore[misc]
+        point.latitude = 40.0
