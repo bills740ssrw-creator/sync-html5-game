@@ -31,6 +31,7 @@ agrisignal/
 │   │   └── tests/
 │   └── web/                  # Next.js 15 + TS + Tailwind v4 + shadcn-style UI
 │       └── src/              # app router, components/ui, lib, PWA manifest
+├── scripts/                  # operator helpers (firms_live_check.py)
 ├── workers/                  # background modules (same runtime; see workers/README.md)
 │   ├── ingestion/            # provider abstraction + POWER/FIRMS adapters + Huey tasks
 │   │   ├── providers/        # base contract, provider adapters/catalogues, cache, rate limit
@@ -98,6 +99,18 @@ cd ../..
 pnpm install
 pnpm dev:web
 ```
+
+### NASA FIRMS live data (optional)
+
+FIRMS needs a free MAP_KEY (sent by email after signing up at
+<https://firms.modaps.eosdis.nasa.gov/api/map_key/>). Set it in `.env` as
+`AGRISIGNAL_FIRMS_MAP_KEY=...` and run:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\firms_live_check.py
+```
+
+Full instructions: [docs/FIRMS_INTEGRATION.md](docs/FIRMS_INTEGRATION.md).
 
 **The root `.env` is found from any working directory.** The API resolves it by
 walking up from the source tree to the repository root, so the `cd apps/api`

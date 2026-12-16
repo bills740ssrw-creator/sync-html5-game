@@ -171,7 +171,79 @@ geographic query rather than allowing an unbounded database scan.
 
 See [API.md](API.md) for the shared contract.
 
-## 7. Configuration and testing
+## 7. Getting live FIRMS data
+
+### 7.1 Get the key
+
+Request a **free MAP_KEY** at
+<https://firms.modaps.eosdis.nasa.gov/api/map_key/>. NASA sends it to the
+registered email address. No payment, no account, no approval wait — the
+published quota is 5,000 transactions per key per 10 minutes.
+
+### 7.2 Provide it to AgriSignal
+
+The key is read from the environment (or the repository `.env`, which is
+git-ignored). It is never committed, printed or stored:
+
+```powershell
+# for this shell only
+$env:AGRISIGNAL_FIRMS_MAP_KEY = "<your free MAP_KEY>"
+
+# or persist it in the repository .env file
+AGRISIGNAL_FIRMS_MAP_KEY=<your free MAP_KEY>
+```
+
+### 7.3 Run the live check
+
+```powershell
+.\.venv\Scripts\python.exe scripts\firms_live_check.py
+```
+
+The script performs one real area request and prints the redacted request URL,
+the detection count and the first rows. It needs no database. Add
+`--field-id <uuid>` to also run the real `ingest_firms_area` task, so
+detections and proximity alerts are persisted exactly as production would:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\firms_live_check.py --field-id <field-uuid>
+```
+
+Useful options: `--product` (default `MODIS_SP`), `--days-ago` (default `3`),
+`--latitude`, `--longitude`, `--radius-km`, `--limit`.
+
+### 7.4 Run it as a live test
+
+```powershell
+$env:AGRISIGNAL_RUN_LIVE_TESTS = "1"
+.\.venv\Scripts\python.exe -m pytest workers\ingestion\tests\test_firms_live.py -q -m live
+```
+
+### 7.5 Production path
+
+Nothing about the live check is special: the same adapter runs in the worker.
+Request data through the API and let the worker do the retrieval:
+
+```powershell
+# 1. request the ingestion (needs a bearer token and a field id)
+$body = @{ field_id = "<field-uuid>"; start_date = "2026-12-13"; end_date = "2026-12-13" }
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/v1/ingestion/firms `
+  -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" `
+  -Body ($body | ConvertTo-Json)
+
+# 2. run the worker (separate process, talks to the database only)
+.\.venv\Scripts\python.exe -m ingestion.main
+
+# 3. read the results back
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/fires" -Headers @{ Authorization = "Bearer $token" }
+Invoke-RestMethod -Uri "http://localhost:8000/api/v1/fire-alerts" -Headers @{ Authorization = "Bearer $token" }
+```
+
+An empty result is not proof that no fire occurred — consult FIRMS's
+[data-availability](https://firms.modaps.eosdis.nasa.gov/api/data_availability/)
+and [missing-data](https://firms.modaps.eosdis.nasa.gov/api/missing_data/)
+services before drawing that conclusion.
+
+## 8. Configuration and testing
 
 Copy `.env.example` to `.env` and set only the values needed:
 
@@ -215,7 +287,7 @@ The live test is skipped unless both variables are present. Network/provider
 unavailability is reported as a skip; an invalid configured credential is not a
 successful data test.
 
-## 8. Remaining limitations
+## 9. Remaining limitations
 
 - No successful live FIRMS data retrieval was possible in the current
   environment because no valid MAP_KEY was supplied.
