@@ -1,8 +1,9 @@
 # Data Sources
 
-External data for AgriSignal. **NASA POWER is integrated (Milestone 2)**; every
-other source below is still the design contract future ingestion work must
-follow. Specifications below are the providers' *published* figures and must be
+External data for AgriSignal. **NASA POWER and NASA FIRMS are integrated
+(Milestone 2)**; every other source below is still the design contract future
+ingestion work must follow. Specifications below are the providers' *published*
+figures and must be
 re-verified against official documentation at integration time (products
 change; e.g. Sentinel-1B failed in December 2021 and its return is not
 guaranteed).
@@ -29,11 +30,37 @@ guaranteed).
   request URL, retrieval timestamp, native unit, time standard and grid
   elevation — the `-999.0` fill value becomes an explicit missing observation,
   never a zero.
-* The adapter is the **only** implemented provider. FIRMS, GIBS, Sentinel-2
-  and SMAP are not implemented, and no placeholder adapter exists.
+* GIBS, Sentinel-2 and SMAP are not implemented, and no placeholder adapter
+  exists for them.
 * POWER point series are **not** converted into raster files: a point
   observation has no raster representation, and manufacturing one would
   fabricate spatial detail the product does not contain.
+
+## 0.1 Integrated: NASA FIRMS active fire detections (M2.3)
+
+| Product family | Use | Native footprint | Product cadence | Coverage |
+| --- | --- | --- | --- | --- |
+| MODIS SP/NRT | active-fire pixel detections | 1 km | SP daily; NRT orbit-driven | Global |
+| VIIRS SNPP/NOAA-20/NOAA-21 SP/NRT | active-fire pixel detections | 375 m | SP daily; NRT orbit-driven | Global |
+| Landsat NRT | active-fire pixel detections | 30 m | NRT; 16-day per-satellite revisit | US and Canada only |
+
+* Adapter: `workers/ingestion/providers/firms.py`; product-specific semantics:
+  `workers/ingestion/providers/firms_products.py`.
+* Access needs a free `AGRISIGNAL_FIRMS_MAP_KEY`; published quota is 5,000
+  transactions per key per 10 minutes. The key is redacted from provenance,
+  logs, errors and cache keys.
+* Nine products are supported. Acquisition timestamps, raw confidence,
+  measurements, native units, quality flags and redacted request provenance are
+  retained; missing numbers remain null.
+* PostGIS geography indexes support metre-based distance and `ST_DWithin`
+  filtering against actual farm polygons. Duplicate ingestion uses a documented
+  deterministic key because the area CSV response has no stable row id.
+* A detection is a satellite pixel classified as fire, **not** a perimeter or
+  proof that a field is burning. Alerts report proximity only; no wind, spread,
+  damage or agronomic prediction is generated.
+* Full reference and live-test instructions:
+  [FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md). No successful live retrieval is
+  claimed for the current environment because no valid MAP_KEY was supplied.
 
 ## 1. Planned integrations
 

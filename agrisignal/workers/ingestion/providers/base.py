@@ -281,6 +281,86 @@ class BaseProvider(ABC):
         assert last_error is not None
         raise last_error
 
+    def _get_text(
+        self,
+        url: str,
+        params: Mapping[str, Any] | None = None,
+        *,
+        cache_url: str | None = None,
+    ) -> tuple[str, FetchMetadata]:
+        """GET a non-JSON document with caching, rate limiting and retries.
+
+        FIRMS answers with CSV, so the shared HTTP behaviour is reused for
+        text payloads as well.
+
+        ``cache_url`` overrides the URL used to key and to *store* the cache
+        entry. Providers whose URL embeds a credential (FIRMS puts the MAP_KEY
+        in the path) pass a redacted URL here so the secret never reaches the
+        filesystem cache.
+        """
+        params_dict = dict(params or {})
+        cache_key_url = cache_url or url
+        cached = self._cache.get(cache_key_url, params_dict)
+        if cached is not None:
+            return cached.body.decode("utf-8", errors="replace"), FetchMetadata(
+                request_url=url,
+                retrieved_at=datetime.fromtimestamp(cached.stored_at, tz=UTC),
+                from_cache=True,
+                attempts=0,
+            )
+
+        last_error: Exception | None = None
+        for attempt in range(1, self._max_retries + 1):
+            self._rate_limiter.wait()
+            retry_after: float | None = None
+            try:
+                response = self._client.get(url, params=params_dict)
+            except httpx.TimeoutException as exc:
+                last_error = ProviderTimeoutError(f"timeout requesting {url}: {exc}")
+            except httpx.HTTPError as exc:
+                last_error = ProviderRequestError(f"request to {url} failed: {exc}")
+            else:
+                status = response.status_code
+                if status == 429:
+                    last_error = ProviderRateLimitedError(
+                        f"provider rate limited the request to {url}"
+                    )
+                    retry_after = self._parse_retry_after(response.headers.get("retry-after"))
+                elif status >= 500:
+                    last_error = ProviderUnavailableError(
+                        f"provider returned HTTP {status} for {url}"
+                    )
+                elif status >= 400:
+                    # A client error will not change on retry.
+                    raise ProviderResponseError(
+                        f"provider rejected the request to {url} with HTTP {status}: "
+                        f"{response.text[:300]}"
+                    )
+                else:
+                    body = response.content
+                    self._cache.set(
+                        cache_key_url,
+                        params_dict,
+                        body,
+                        metadata={"status_code": status, "provider": self.provider_name},
+                    )
+                    return body.decode("utf-8", errors="replace"), FetchMetadata(
+                        request_url=url,
+                        retrieved_at=datetime.now(UTC),
+                        from_cache=False,
+                        attempts=attempt,
+                        status_code=status,
+                    )
+
+            disposition = classify_error(last_error)
+            if disposition is not ErrorDisposition.TRANSIENT:
+                raise last_error
+            if attempt < self._max_retries:
+                self._sleep(self._backoff_delay(attempt, retry_after))
+
+        assert last_error is not None
+        raise last_error
+
     @staticmethod
     def _parse_json(body: bytes, url: str) -> dict[str, Any]:
         try:

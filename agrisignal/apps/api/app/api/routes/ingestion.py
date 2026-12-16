@@ -1,16 +1,21 @@
 """Ingestion request and job-status endpoints."""
 
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, status
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.config import get_settings
+from app.core.errors import ValidationError
+from app.schemas.fire import FirmsIngestionRequest
 from app.schemas.ingestion import (
     IngestionAttemptResponse,
     IngestionJobDetailResponse,
     IngestionJobResponse,
     PowerIngestionRequest,
 )
+from app.services.fires import FirmsIngestionService
 from app.services.ingestion import IngestionService
 
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
@@ -36,6 +41,36 @@ def request_power_ingestion(
     from ingestion.tasks import ingest_power_daily
 
     ingest_power_daily(str(job.id))
+    return IngestionJobResponse.model_validate(job)
+
+
+@router.post("/firms", status_code=status.HTTP_202_ACCEPTED, response_model=IngestionJobResponse)
+def request_firms_ingestion(
+    body: FirmsIngestionRequest,
+    current_user: CurrentUser,
+    session: DbSession,
+) -> IngestionJobResponse:
+    """Request NASA FIRMS fire detections for the area around one field."""
+    try:
+        start_date = date.fromisoformat(body.start_date)
+        end_date = date.fromisoformat(body.end_date)
+    except ValueError as exc:
+        raise ValidationError("start_date and end_date must use the YYYY-MM-DD format") from exc
+
+    job = FirmsIngestionService(session).request_ingestion(
+        user_id=current_user.id,
+        field_id=body.field_id,
+        start_date=start_date,
+        end_date=end_date,
+        product=body.product or get_settings().firms_default_product,
+        radius_km=body.radius_km,
+    )
+
+    # Imported here because the worker imports API services; a module-level
+    # import would create an API/worker circular import.
+    from ingestion.tasks import ingest_firms_area
+
+    ingest_firms_area(str(job.id))
     return IngestionJobResponse.model_validate(job)
 
 

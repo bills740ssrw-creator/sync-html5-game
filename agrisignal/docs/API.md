@@ -114,7 +114,13 @@ described in §5. These conventions bind all present and future endpoints.
 | `GET /coverage` | bearer | query coverage records |
 | `GET /datasets/{dataset_id}/coverage` | bearer | coverage of one dataset |
 | `POST /ingestion/power` | bearer | request NASA POWER daily data (202 Accepted) |
+| `POST /ingestion/firms` | bearer | request FIRMS detections around a field (202 Accepted) |
 | `GET /ingestion/jobs/{job_id}` | bearer | job status and attempts |
+| `GET /fires` | bearer | paginated detections with bounded geographic/product/time filters |
+| `GET /fires/{detection_id}` | bearer | detection detail and redacted provenance |
+| `GET /farms/{farm_id}/fires` | bearer | detections near a caller-owned farm, with distances |
+| `GET /fire-alerts` | bearer | paginated fire-proximity alerts for the caller's farms |
+| `GET /farms/{farm_id}/fire-alerts` | bearer | fire-proximity alerts for one caller-owned farm |
 
 Ownership rules:
 
@@ -125,6 +131,9 @@ Ownership rules:
   to that field's owner.
 - Datasets and coverage are catalogue data and are readable by any
   authenticated user.
+- FIRMS detections are public scientific data, so the bounded detection list
+  and detail are readable by any authenticated user. Farm-nearby detections and
+  all fire alerts are owner-scoped; another user's farm answers `404`.
 
 ## 6. Coordinates
 
@@ -144,3 +153,20 @@ commits it and enqueues the Huey task; the response is `202 Accepted` with the
 job record. `GET /ingestion/jobs/{job_id}` reports the job status, its attempt
 history and the error detail of a failed attempt. Parameter codes are
 validated against the provider catalogue before the request is accepted.
+
+`POST /ingestion/firms` accepts `field_id`, ISO `start_date`/`end_date`, an
+optional FIRMS `product` (default `AGRISIGNAL_FIRMS_DEFAULT_PRODUCT`) and `radius_km` (default 25,
+maximum 500). The window is limited to five days, the FIRMS service maximum.
+It enqueues the independent `ingest_firms_area` Huey task and returns `202`.
+
+Fire reads are paginated. `GET /fires` accepts `west`, `south`, `east`, `north`
+as one complete bbox (at most 10 degrees per axis), plus `product`,
+`min_confidence` (`low|nominal|high`), `start` and `end`.
+`GET /farms/{farm_id}/fires` accepts `radius_km` up to 500 and returns distance
+in metres and kilometres plus `inside_field`. Alert lists accept
+`status=active|expired|acknowledged`.
+
+A fire detection is a satellite pixel classified as fire, not a perimeter or a
+verified farm fire. Alert evidence records proximity, confidence, distance,
+freshness and triggering detections only. Product semantics, examples and test
+instructions are in [FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md).

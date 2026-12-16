@@ -34,7 +34,13 @@ EXPECTED_PATHS = {
     "/api/v1/coverage",
     "/api/v1/datasets/{dataset_id}/coverage",
     "/api/v1/ingestion/power",
+    "/api/v1/ingestion/firms",
     "/api/v1/ingestion/jobs/{job_id}",
+    "/api/v1/fires",
+    "/api/v1/fires/{detection_id}",
+    "/api/v1/fire-alerts",
+    "/api/v1/farms/{farm_id}/fires",
+    "/api/v1/farms/{farm_id}/fire-alerts",
 }
 
 VALID_BOUNDARY = {
@@ -125,9 +131,23 @@ def test_documented_endpoints_exist_under_api_v1(client: TestClient) -> None:
         ("GET", f"/api/v1/fields/{UUID_STRING}/crop-cycles", None),
         ("GET", "/api/v1/observations", None),
         ("GET", f"/api/v1/fields/{UUID_STRING}/observations", None),
+        ("GET", "/api/v1/fires", None),
+        ("GET", f"/api/v1/fires/{UUID_STRING}", None),
+        ("GET", "/api/v1/fire-alerts", None),
+        ("GET", f"/api/v1/farms/{UUID_STRING}/fires", None),
+        ("GET", f"/api/v1/farms/{UUID_STRING}/fire-alerts", None),
         (
             "POST",
             "/api/v1/ingestion/power",
+            {
+                "field_id": UUID_STRING,
+                "start_date": "2026-01-01",
+                "end_date": "2026-01-02",
+            },
+        ),
+        (
+            "POST",
+            "/api/v1/ingestion/firms",
             {
                 "field_id": UUID_STRING,
                 "start_date": "2026-01-01",
@@ -176,9 +196,23 @@ def test_protected_endpoints_reject_missing_token(
         ("GET", f"/api/v1/fields/{UUID_STRING}/crop-cycles", None),
         ("GET", "/api/v1/observations", None),
         ("GET", f"/api/v1/fields/{UUID_STRING}/observations", None),
+        ("GET", "/api/v1/fires", None),
+        ("GET", f"/api/v1/fires/{UUID_STRING}", None),
+        ("GET", "/api/v1/fire-alerts", None),
+        ("GET", f"/api/v1/farms/{UUID_STRING}/fires", None),
+        ("GET", f"/api/v1/farms/{UUID_STRING}/fire-alerts", None),
         (
             "POST",
             "/api/v1/ingestion/power",
+            {
+                "field_id": UUID_STRING,
+                "start_date": "2026-01-01",
+                "end_date": "2026-01-02",
+            },
+        ),
+        (
+            "POST",
+            "/api/v1/ingestion/firms",
             {
                 "field_id": UUID_STRING,
                 "start_date": "2026-01-01",

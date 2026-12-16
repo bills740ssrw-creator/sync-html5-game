@@ -24,6 +24,14 @@ class ProviderConfigurationError(ProviderError):
     """The provider is not configured correctly (missing URL, bad parameter)."""
 
 
+class ProviderAuthenticationError(ProviderError):
+    """The provider rejected the credentials (HTTP 400/401/403).
+
+    Retrying cannot fix a wrong or missing key, so the caller must not retry
+    automatically; an operator has to supply valid credentials.
+    """
+
+
 class ProviderRequestError(ProviderError):
     """The request could not be completed (network or HTTP failure)."""
 
@@ -61,6 +69,8 @@ def classify_error(exc: BaseException) -> ErrorDisposition:
     if isinstance(exc, ProviderRequestError):
         return ErrorDisposition.TRANSIENT
     if isinstance(exc, ProviderConfigurationError):
+        return ErrorDisposition.AUTHENTICATION
+    if isinstance(exc, ProviderAuthenticationError):
         return ErrorDisposition.AUTHENTICATION
     if isinstance(exc, ProviderResponseError):
         return ErrorDisposition.PERMANENT

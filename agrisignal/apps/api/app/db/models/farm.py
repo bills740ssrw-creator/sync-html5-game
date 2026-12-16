@@ -23,6 +23,7 @@ from app.db.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
     from app.db.models.crop_cycle import CropCycle
+    from app.db.models.fire import FireAlert
     from app.db.models.observation import Observation
 
 
@@ -51,6 +52,9 @@ class Farm(Base, TimestampMixin):
 
     fields: Mapped[list[Field]] = relationship(
         "Field", back_populates="farm", cascade="all, delete-orphan"
+    )
+    fire_alerts: Mapped[list[FireAlert]] = relationship(
+        "FireAlert", back_populates="farm", cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
@@ -90,6 +94,9 @@ class Field(Base, TimestampMixin):
     )
     observations: Mapped[list[Observation]] = relationship(
         "Observation", back_populates="field", cascade="all, delete-orphan"
+    )
+    fire_alerts: Mapped[list[FireAlert]] = relationship(
+        "FireAlert", back_populates="field", cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid

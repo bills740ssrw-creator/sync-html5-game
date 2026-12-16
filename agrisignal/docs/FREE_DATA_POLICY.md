@@ -1,13 +1,14 @@
 # Free-data policy and provider shortlist (Milestone 2 candidates)
 
 - **Status:** Policy accepted; provider access facts verified against provider
-  documentation on **2026-12-15**. **NASA POWER is now integrated** (adapter,
-  parameter catalogue and ingestion task live in `workers/ingestion/`); the
-  remaining providers are still candidates and are *not* implemented.
+  documentation on **2026-12-15**, with FIRMS re-verified on **2026-12-16**.
+  **NASA POWER and NASA FIRMS are integrated** (adapters, catalogues and
+  ingestion tasks live in `workers/ingestion/`); the remaining providers are
+  still candidates and are *not* implemented.
 - **Scope:** Which external data sources AgriSignal may depend on, what they
   cost, and what their limits are.
-- **Integration status:** only NASA POWER has an adapter. There are no stub or
-  placeholder adapters for FIRMS, GIBS, Sentinel-2 or SMAP.
+- **Integration status:** NASA POWER and NASA FIRMS have adapters. There are no
+  stub or placeholder adapters for GIBS, Sentinel-2 or SMAP.
 
 ## 1. Principles
 
@@ -64,21 +65,27 @@ Reference: [NASA POWER documentation](https://power.larc.nasa.gov/docs/) ·
 [API getting started](https://power.larc.nasa.gov/docs/tutorials/api-getting-started/) ·
 [Referencing guide](https://power.larc.nasa.gov/docs/referencing/)
 
-### 2.2 NASA FIRMS — active fire detections
+### 2.2 NASA FIRMS — active fire detections (**integrated**)
 
 | Aspect | Detail |
 | --- | --- |
 | Organisation | NASA LANCE / MODIS Rapid Response (EOSDIS) |
-| Data | Fire hotspot detections from MODIS and VIIRS (MODIS 1 km, VIIRS 375 m), with confidence and FRP |
-| Resolution | **1 km (MODIS)** and **375 m (VIIRS)** |
-| Temporal coverage | MODIS archive from **2000**; VIIRS from **2012**; near-real-time (NRT) stream with hours-scale latency |
-| Access | Requires a **free MAP_KEY**, issued by email registration. API v4.2.15 with endpoints: `area`, `data_availability`, `kml_fire_footprints`, `missing_data`, `map_key`, plus an OpenAPI specification. (`countries`/`country` are currently listed as unavailable) |
-| Quota | **5000 transactions per 10-minute interval** per MAP_KEY. Large date ranges count as multiple transactions (e.g. a 7-day request). Limit increases are possible **by request to the provider** — not self-service |
-| Licence | NASA open data policy; attribution required |
-| Known limitations | Detection ≠ confirmed fire (smoke, agricultural burning, industrial flares); cloud-covered areas are blind; VIIRS latency is hours, not minutes; `missing_data` must be checked so gaps are not mistaken for "no fires" |
-| AgriSignal use | Fire/heat stress and post-harvest-burn advisories; hazard context for risk rules. Must use the provider's own quality/confidence fields |
+| Data | Fire-pixel detections from MODIS, VIIRS and Landsat, with raw confidence, brightness and FRP |
+| Resolution | **1 km (MODIS)**, **375 m (VIIRS)**, **30 m (Landsat)**; these are not interchangeable |
+| Temporal coverage | SP products are daily; NRT products are orbit-driven. RT/URT rows are removed when corresponding NRT data is processed or after six hours |
+| Access | Requires a **free MAP_KEY**, read from `AGRISIGNAL_FIRMS_MAP_KEY`. The area endpoint is `/api/area/csv/{MAP_KEY}/{SOURCE}/{AREA_COORDINATES}/{DAY_RANGE}[/{DATE}]`; API version **4.3.0** was published when checked on 2026-12-16 |
+| Request limits | Bounding box is `west,south,east,north` or `world`; `DAY_RANGE` is **1–5**. Nine sources are supported, including Landsat NRT for US/Canada only |
+| Quota | **5000 transactions per 10-minute interval** per MAP_KEY. Large requests may count as multiple transactions. The client caches, rate-limits and backs off |
+| Licence | NASA Earth Science open data policy; FIRMS attribution is stored with each detection |
+| Known limitations | A detection is a pixel classified as fire, not a perimeter or proof that a farm burns. Cloud, gaps and sensor semantics matter. Confidence encodings differ; MODIS NRT percentages are not recategorised as VIIRS categories |
+| AgriSignal use | Evidence-backed **proximity** alerts with distance, freshness and triggering observations. No wind, fire-spread or agricultural recommendation is inferred |
+
+Integration details, deterministic identity, PostGIS behaviour and test tiers:
+[FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md). No successful live retrieval is
+claimed in the current environment because no valid MAP_KEY was supplied.
 
 Reference: [FIRMS API](https://firms.modaps.eosdis.nasa.gov/api/) ·
+[area service](https://firms.modaps.eosdis.nasa.gov/api/area/) ·
 [MAP_KEY registration and limits](https://firms.modaps.eosdis.nasa.gov/api/map_key/)
 
 ### 2.3 NASA GIBS — global imagery browse tiles
@@ -162,11 +169,13 @@ provider can be the sole basis for a farmer-facing warning.
 - Never fabricate a fallback value: if the provider has no data, store an
   explicit missing/not-yet-available state (ADR-0011 §5).
 
-## 5. Deferred to Milestone 2
+## 5. Delivered and deferred
 
-- Live client implementations and their unit tests.
-- Credential handling per provider (env var names are already reserved in
-  `.env.example`).
-- Caching layer and rate-limit budgets per provider.
-- The decision on which provider supplies which variable for the first
-  end-to-end risk scenario.
+Delivered for POWER and FIRMS: live client implementations, mocked and
+PostgreSQL/PostGIS integration tests, environment-only credential handling,
+redacted provenance, response caching and client-side rate limiting. The FIRMS
+live test is opt-in and requires an explicitly configured MAP_KEY.
+
+Still deferred: GIBS, Sentinel-2 and SMAP clients; FIRMS auxiliary
+missing-data/data-availability ingestion; and the decision on which providers
+supply later risk scenarios. No GIBS implementation has begun.

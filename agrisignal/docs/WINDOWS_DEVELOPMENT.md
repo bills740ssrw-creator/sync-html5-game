@@ -273,7 +273,7 @@ The Alembic environment reads the URL from `AGRISIGNAL_DATABASE_URL` (it is
 `CREATE EXTENSION IF NOT EXISTS postgis;`, so PostGIS must be installed on the
 server before migrating.
 
-Check the result — the schema has **17 tables**:
+Check the result — the schema has **20 tables** after the M2.3 fire migration:
 
 ```powershell
 psql -U agrisignal -d agrisignal -c "\dt"

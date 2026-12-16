@@ -93,6 +93,29 @@ class Settings(BaseSettings):
     raster_storage_backend: Literal["local", "object"] = "local"
     raster_storage_root: Path = Path("var/raster")
 
+    # --- NASA FIRMS provider (active fire detections) ------------------------
+    # FIRMS requires a free MAP_KEY. It is read from the environment only and
+    # is never written to a log, an API response, a provenance record or the
+    # filesystem cache; `repr=False` keeps it out of settings dumps.
+    firms_base_url: str = "https://firms.modaps.eosdis.nasa.gov"
+    firms_map_key: str | None = Field(default=None, repr=False)
+    firms_timeout_seconds: float = 60.0
+    firms_max_retries: int = 3
+    firms_backoff_base_seconds: float = 2.0
+    # FIRMS allows 5000 transactions per MAP_KEY per 10 minutes. AgriSignal
+    # stays far below that budget: a request every five seconds.
+    firms_rate_limit_per_second: float = 0.2
+    firms_cache_ttl_seconds: int = 60 * 60
+    firms_cache_dir: Path = Path("var/cache/firms")
+    firms_user_agent: str = "AgriSignal/0.1 (+https://agrisignal.example)"
+    # Product used when a request does not name one (see the FIRMS adapter).
+    firms_default_product: str = "VIIRS_SNPP_NRT"
+    # Early-warning defaults: a detection within this distance of a field
+    # raises a proximity alert, and only detections younger than this are
+    # considered fresh.
+    firms_alert_distance_km: float = 25.0
+    firms_alert_max_age_hours: float = 48.0
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:

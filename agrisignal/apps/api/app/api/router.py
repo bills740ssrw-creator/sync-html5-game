@@ -9,6 +9,7 @@ from app.api.routes import (
     datasets,
     farms,
     fields,
+    fires,
     health,
     ingestion,
     observations,
@@ -23,4 +24,5 @@ api_router.include_router(crop_cycles.router)
 api_router.include_router(datasets.router)
 api_router.include_router(observations.router)
 api_router.include_router(coverage.router)
+api_router.include_router(fires.router)
 api_router.include_router(ingestion.router)

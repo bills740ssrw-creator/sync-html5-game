@@ -5,12 +5,13 @@ observations, meteorological data and agricultural models turned into
 actionable, understandable recommendations for farmers.
 
 **Status: Milestone 2 — data foundation.** The engineering skeleton (M1) plus
-the first end-to-end data path: the observation/coverage schema, a reusable
-provider abstraction with a **NASA POWER** adapter, a local raster/object
-storage backend, a Huey ingestion worker and the versioned `/api/v1` HTTP
-surface. Agronomic **models** are deliberately not implemented yet (see
-`docs/AGRICULTURAL_MODELS.md` for why). No other provider exists in the code:
-FIRMS, GIBS, Sentinel-2 and SMAP are still candidates, not placeholders.
+end-to-end data paths: the observation/coverage schema, a reusable provider
+abstraction with **NASA POWER and NASA FIRMS** adapters, PostGIS fire
+detections and evidence-backed proximity alerts, a local raster/object storage
+backend, Huey ingestion workers and the versioned `/api/v1` HTTP surface.
+Agronomic **models** are deliberately not implemented yet (see
+`docs/AGRICULTURAL_MODELS.md` for why). GIBS, Sentinel-2 and SMAP remain
+candidates, not placeholders.
 
 ## Repository structure
 
@@ -31,9 +32,9 @@ agrisignal/
 │   └── web/                  # Next.js 15 + TS + Tailwind v4 + shadcn-style UI
 │       └── src/              # app router, components/ui, lib, PWA manifest
 ├── workers/                  # background modules (same runtime; see workers/README.md)
-│   ├── ingestion/            # provider abstraction + NASA POWER adapter + Huey task
-│   │   ├── providers/        # base contract, POWER adapter, catalogue, cache, rate limit
-│   │   ├── tasks.py          # Huey task (retry, backoff, idempotency)
+│   ├── ingestion/            # provider abstraction + POWER/FIRMS adapters + Huey tasks
+│   │   ├── providers/        # base contract, provider adapters/catalogues, cache, rate limit
+│   │   ├── tasks.py          # Huey tasks (retry, backoff, idempotency)
 │   │   └── main.py           # worker entrypoint (python -m ingestion.main)
 │   ├── satellite/  weather/  crop_models/  risk_engine/  advisory/
 ├── packages/
@@ -47,6 +48,7 @@ agrisignal/
 ├── docs/                     # ARCHITECTURE, DATA_SOURCES, AGRICULTURAL_MODELS, API, SECURITY
 │   ├── adr/                  # ADR-0008..0011: raster, coordinates, queue, schema
 │   ├── POWER_INTEGRATION.md  # NASA POWER reference (verified against the live API)
+│   ├── FIRMS_INTEGRATION.md  # NASA FIRMS products, fire data, alerts and testing
 │   ├── DATABASE_SCHEMA.md    # every table, constraint and index
 │   ├── WINDOWS_DEVELOPMENT.md # Windows-native setup and commands (no Docker needed)
 │   └── FREE_DATA_POLICY.md   # provider shortlist, quotas, licences
@@ -115,6 +117,7 @@ docker compose up --build
 - `docs/ARCHITECTURE.md` — system overview, boundaries, ADRs, what M2 implements
 - `docs/adr/` — full ADR records (raster storage, coordinate conventions, task queue, observation schema)
 - `docs/POWER_INTEGRATION.md` — NASA POWER adapter: endpoints, verified parameters, provenance, reliability
+- `docs/FIRMS_INTEGRATION.md` — NASA FIRMS products, spatial fire detections, alerts and live-test setup
 - `docs/DATABASE_SCHEMA.md` — tables, constraints, indexes and the data-quality rules
 - `docs/WINDOWS_DEVELOPMENT.md` — Windows-native setup, migrations, worker and test commands
 - `docs/DATA_SOURCES.md` — integrated and planned sources, licensing, provenance rules

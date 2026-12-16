@@ -1,9 +1,9 @@
 # AgriSignal Architecture
 
-Status: Milestone 2 (M2.1 + M2.2 implemented — schema, NASA POWER ingestion,
-storage abstraction, Huey worker, `/api/v1` endpoints). This document
-describes what is built **and** the direction later milestones follow, so new
-code has a target.
+Status: Milestone 2 (M2.1, M2.2 and M2.3 implemented — schema, NASA POWER and
+NASA FIRMS ingestion, fire-proximity alerts, storage abstraction, Huey worker,
+`/api/v1` endpoints). This document describes what is built **and** the
+direction later milestones follow, so new code has a target.
 
 ## 1. System overview
 
@@ -127,8 +127,10 @@ Full records for the decisions below live in [`docs/adr/`](adr/README.md):
 
 ### 5.1 Data model
 
-`apps/api/app/db/models/` now holds 17 tables (see
-[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)). Ownership is a chain —
+`apps/api/app/db/models/` now holds 20 tables (see
+[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)). M2.3 adds `fire_detections`,
+`fire_alerts` and `fire_alert_detections`; migration `0003_milestone23_fires`
+creates their constraints and PostGIS GIST indexes. Ownership is a chain —
 `users → farms → fields → crop_cycles` — and every private read is filtered by
 owner in SQL, not checked afterwards. Three rules are enforced by the
 database itself: a missing observation needs a `missing_data_reason`, a
@@ -141,9 +143,9 @@ checksum and a footprint only.
 `workers/ingestion/providers/` implements the ADR-003 contract: configuration,
 dataset discovery, coverage discovery, retrieval, response validation,
 provenance generation, rate limiting, retries with exponential backoff and
-error classification (transient / permanent / authentication). **Only NASA
-POWER is implemented** — there are no stubs for FIRMS, GIBS, Sentinel-2 or
-SMAP, and no fake providers anywhere in the tree.
+error classification (transient / permanent / authentication). **NASA POWER and
+NASA FIRMS are implemented** — there are no stubs for GIBS, Sentinel-2 or SMAP,
+and no fake providers in the runtime tree.
 
 The POWER adapter is written against the official public API (no key
 required, `community=AG`). It stores the provider's native unit alongside the
@@ -154,7 +156,24 @@ full reference, including the verified parameter table and the response shape
 confirmed against the live service, is in
 [POWER_INTEGRATION.md](POWER_INTEGRATION.md).
 
-### 5.3 Storage and queue
+### 5.3 NASA FIRMS and fire-proximity alerts
+
+The FIRMS adapter supports all nine documented area-service products without
+assuming common resolution, revisit or confidence semantics. It validates CSV,
+retains unknown provider columns and native values, redacts the MAP_KEY from
+every stored/request URL and constructs deterministic detection identities.
+There is no point-endpoint pretence: retrieval is bounding-box based.
+
+Fire detections persist as EPSG:4326 PostGIS geometry and geography, with GIST
+indexes. `ST_DWithin` and `ST_Distance` evaluate proximity to actual field
+polygons in metres; an interior point has distance zero. The independent
+`ingest_firms_area` Huey task records jobs, attempts and failures, then creates
+idempotent, evidence-linked proximity alerts using configurable distance and
+freshness thresholds. Alerts never assert a verified field fire, perimeter,
+wind direction, spread or agricultural recommendation. Details:
+[FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md).
+
+### 5.4 Storage and queue
 
 `packages/raster_storage/` implements the ADR-008 contract
 (`StorageBackend`) with a local-filesystem backend for development and tests:
@@ -165,29 +184,29 @@ converted into COG files — there is nothing raster-shaped in a point series.
 `app/core/queue.py` configures Huey with PostgreSQL storage (ADR-010). The
 queue instance is created lazily and never connects while it is constructed;
 the queue tables are created idempotently at worker start-up. The ingestion
-task (`workers/ingestion/tasks.py`) retries three times with exponential
-backoff, records every attempt in `ingestion_attempts`, and is idempotent:
-the job carries a deterministic natural key and every observation carries a
-deterministic idempotency key.
+tasks (`workers/ingestion/tasks.py`) retry three times with exponential
+backoff, record every attempt in `ingestion_attempts`, and are idempotent:
+each job carries a deterministic natural key and every observation/detection
+carries a deterministic idempotency key.
 
-### 5.4 HTTP API
+### 5.5 HTTP API
 
 `/api/v1` exposes authentication (Argon2id + signed HS256 JWTs), farms,
-fields, crop cycles, datasets, observations, coverage and ingestion.
+fields, crop cycles, datasets, observations, coverage, fire detections,
+fire-proximity alerts and ingestion.
 Pagination is applied to every collection, coordinates are exchanged through
 the shared GeoJSON helpers (longitude-first), and the API never exposes
 another user's farm data: a request for a foreign resource answers `404`,
 not `403`, so existence is not disclosed.
 
-### 5.5 Deliberate boundary exceptions
+### 5.6 Deliberate boundary exceptions
 
-Two imports cross the "workers never serve the API" line, and both are
+Two kinds of import cross the "workers never serve the API" line, both
 deliberate and documented:
 
-1. the API imports `ingestion.tasks` **only** to enqueue the worker task;
-2. the API imports the POWER parameter catalogue to validate the requested
-   parameters, so the API and the worker can never disagree about which
-   parameters exist.
+1. the API imports `ingestion.tasks` **only** to enqueue worker tasks;
+2. the API imports the POWER parameter and FIRMS product catalogues to validate
+   requests, so the API and worker cannot disagree about supported values.
 
 Neither import gives the API any provider internals: all HTTP calls, parsing
 and retry logic stay inside `workers/ingestion/providers/`.
@@ -209,12 +228,12 @@ See the root `README.md` for the annotated tree and local run commands.
 
 ## 8. Planned evolution
 
-1. **M2 — Data ingestion (partly delivered).** M2.1 and M2.2 are implemented:
-   the observation/coverage schema, the provider abstraction, the NASA POWER
-   adapter, the storage abstraction, the Huey worker and the `/api/v1`
-   endpoints. **Not started, and not to be started without approval:** the
-   remaining providers (FIRMS, GIBS, Sentinel-2, SMAP) and the
-   object-storage backend implementation.
+1. **M2 — Data ingestion (partly delivered).** M2.1, M2.2 and M2.3 are
+   implemented: the observation/coverage schema, provider abstraction, NASA
+   POWER and FIRMS adapters, fire-proximity alerts, storage abstraction, Huey
+   worker and `/api/v1` endpoints. **Not started, and not to be started without
+   approval:** GIBS, Sentinel-2, SMAP and the object-storage backend
+   implementation.
    Provider shortlist and access limits:
    [docs/FREE_DATA_POLICY.md](FREE_DATA_POLICY.md). Storage layout:
    [ADR-008](adr/0008-raster-storage.md); schema:

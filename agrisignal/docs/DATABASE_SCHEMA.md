@@ -8,7 +8,8 @@ the same schema.
 - Models: `apps/api/app/db/models/*.py`
 - Naming convention: `apps/api/app/db/base.py`
 - Migrations: `apps/api/migrations/versions/0001_initial_core.py`,
-  `apps/api/migrations/versions/0002_milestone2_core.py`
+  `apps/api/migrations/versions/0002_milestone2_core.py`,
+  `apps/api/migrations/versions/0003_milestone23_fires.py`
 - Parity test: `apps/api/tests/test_migration_parity.py`
 - Rationale: ADR-0011 (`docs/adr/0011-observation-coverage-schema.md`)
 
@@ -58,8 +59,8 @@ longitude/latitude values.
 
 ## 2. Tables
 
-There are **17 tables**: `crops` comes from the initial migration, the other 16
-from the Milestone 2 migration.
+There are **20 tables**: `crops` comes from the initial migration, 16 from the
+Milestone 2 core migration and three fire tables from M2.3.
 
 ### 2.1 `users`
 
@@ -424,6 +425,40 @@ Constraints: unique `uq_ingestion_attempts_job_number` (`job_id`,
 `attempt_number`).
 Index: `ix_ingestion_attempts_job_id`.
 
+### 2.18 `fire_detections`
+
+One satellite fire-pixel detection from NASA FIRMS. It is not a perimeter or a
+verified farm fire. `location` and `location_geog` store the same EPSG:4326
+point for geometry intersection and metre-based geography queries.
+
+Important columns: `dataset_id` (FK → `datasets`, RESTRICT), `provider`,
+`product_code`, `satellite`, `instrument`, `collection`, `latitude`,
+`longitude`, `acquired_at`, `ingested_at`, `confidence`, `confidence_raw`,
+`brightness`, `brightness_uncertainty`, `frp`, `version`, `day_night`,
+`source_id`, `idempotency_key`, `units`, `quality_flags` and `provenance`.
+Measurements are nullable: missing provider values never become zero.
+
+Constraints include coordinate/FRP ranges, non-empty provenance, unique
+`idempotency_key`, and unique `(product_code, source_id)`. Indexes include
+`ix_fire_detections_location` and `ix_fire_detections_location_geog` (GiST),
+plus product/acquisition lookup indexes.
+
+### 2.19 `fire_alerts`
+
+One idempotent fire-proximity alert per field, UTC detection day and threshold.
+Columns carry the ownership chain (`field_id`, `farm_id`),
+`nearest_detection_id`, `alert_type`, `distance_m`, `threshold_m`, `confidence`,
+`detection_age_hours`, `detection_count`, `status`, evaluation/expiry window and
+JSON `evidence`. Foreign keys to fields, farms and the nearest detection cascade
+with their owning records; `idempotency_key` is unique.
+
+### 2.20 `fire_alert_detections`
+
+Evidence link between one alert and each triggering detection. Columns:
+`alert_id`, `detection_id`, `distance_m`, `rank`. The composite primary key is
+`(alert_id, detection_id)`; both foreign keys cascade. It lets an alert be
+audited back to every stored observation without duplicating detections.
+
 ## 3. Entity relationships
 
 ```mermaid
@@ -622,7 +657,7 @@ from AGENTS.md §2 and ADR-0011.
 The revision chain is:
 
 ```text
-0001_initial_core  →  0002_milestone2_core  (head)
+0001_initial_core  →  0002_milestone2_core  →  0003_milestone23_fires  (head)
 ```
 
 - `0001_initial_core` creates `crops` and runs
@@ -630,7 +665,9 @@ The revision chain is:
   enabled by the first migration, so it must be installed on the server
   before migrating.
 - `0002_milestone2_core` (`down_revision = "0001_initial_core"`) creates the
-  remaining 16 tables, their constraints and their indexes.
+  core 16 tables, their constraints and their indexes.
+- `0003_milestone23_fires` (`down_revision = "0002_milestone2_core"`) creates
+  the three fire tables, their constraints and their PostGIS indexes.
 
 Apply the migrations from the `apps/api` directory (PowerShell):
 
