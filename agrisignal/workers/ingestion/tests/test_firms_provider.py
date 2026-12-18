@@ -223,6 +223,31 @@ def test_standard_firms_columns_are_parsed(tmp_path: Path) -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("raw_time", "expected"),
+    [
+        ("9", "2024-05-01T00:09:00+00:00"),
+        ("34", "2024-05-01T00:34:00+00:00"),
+        ("148", "2024-05-01T01:48:00+00:00"),
+        ("519", "2024-05-01T05:19:00+00:00"),
+        ("1345", "2024-05-01T13:45:00+00:00"),
+    ],
+)
+def test_acq_time_is_zero_padded_before_hhmm_parsing(
+    tmp_path: Path, raw_time: str, expected: str
+) -> None:
+    """Live MODIS_SP omits leading zeroes in its UTC HHMM acquisition time."""
+    payload = (
+        "latitude,longitude,brightness,acq_date,acq_time,satellite,confidence\n"
+        f"52.5388,39.641,308.8,2024-05-01,{raw_time},Aqua,76\n"
+    )
+    provider = _make_provider(_csv_handler(payload, []), tmp_path)
+
+    result = provider.fetch_detections(bbox=_bbox(), product="MODIS_SP", day_range=1)
+
+    assert result.detections[0].acquired_at.isoformat() == expected
+
+
 def test_modis_nrt_percentage_confidence_is_not_recategorised(tmp_path: Path) -> None:
     """A numeric MODIS confidence stays raw instead of becoming VIIRS semantics."""
     payload = (
@@ -264,6 +289,47 @@ def test_nrt_letter_confidence_is_normalised_and_preserved(tmp_path: Path) -> No
     assert detection.confidence_raw == "h"
     assert detection.day_night == "DAY"
     assert detection.version == "2.0"
+
+
+def test_viirs_sp_letter_confidence_is_normalised(tmp_path: Path) -> None:
+    """Live VIIRS standard processing uses the same h/n/l encoding as NRT."""
+    payload = (
+        "latitude,longitude,bright_ti4,acq_date,acq_time,satellite,instrument,"
+        "confidence,version,frp,daynight\n"
+        "-31.31934,29.80741,298.74,2024-05-01,0,N,VIIRS,n,2,0.46,N\n"
+    )
+    provider = _make_provider(_csv_handler(payload, []), tmp_path)
+
+    result = provider.fetch_detections(bbox=_bbox(), product="VIIRS_SNPP_SP", day_range=1)
+
+    detection = result.detections[0]
+    assert detection.confidence == "nominal"
+    assert detection.confidence_raw == "n"
+    assert detection.acquired_at.isoformat() == "2024-05-01T00:00:00+00:00"
+
+
+@pytest.mark.parametrize(
+    ("raw_confidence", "expected"),
+    [("L", "low"), ("M", "nominal"), ("H", "high")],
+)
+def test_landsat_confidence_letters_are_normalised(
+    tmp_path: Path, raw_confidence: str, expected: str
+) -> None:
+    """Live Landsat uses H/M/L; absent measurements remain null."""
+    payload = (
+        "latitude,longitude,path,row,scan,track,acq_date,acq_time,satellite,"
+        "confidence,daynight\n"
+        f"46.638048,-68.113047,011,027,3090,6933,2024-05-01,1518,L9,{raw_confidence},D\n"
+    )
+    provider = _make_provider(_csv_handler(payload, []), tmp_path)
+
+    result = provider.fetch_detections(bbox=_bbox(), product="LANDSAT_NRT", day_range=1)
+
+    detection = result.detections[0]
+    assert detection.confidence == expected
+    assert detection.confidence_raw == raw_confidence
+    assert detection.brightness is None
+    assert detection.frp is None
 
 
 def test_unknown_columns_are_preserved(tmp_path: Path) -> None:
@@ -492,6 +558,24 @@ def test_products_carry_their_own_resolution_and_revisit() -> None:
     assert get_product("LANDSAT_NRT").area_coverage.startswith("United States")
 
 
+def test_live_product_confidence_encodings_are_catalogued() -> None:
+    """Catalogue metadata matches the live area responses sampled on 2026-12-18."""
+    assert get_product("MODIS_SP").confidence_encoding == "percentage"
+    assert get_product("MODIS_SP").confidence_levels == ("0-100",)
+    for code in (
+        "VIIRS_SNPP_SP",
+        "VIIRS_SNPP_NRT",
+        "VIIRS_NOAA20_SP",
+        "VIIRS_NOAA20_NRT",
+        "VIIRS_NOAA21_SP",
+        "VIIRS_NOAA21_NRT",
+    ):
+        assert get_product(code).confidence_encoding == "letter"
+        assert get_product(code).confidence_levels == ("h", "n", "l")
+    assert get_product("LANDSAT_NRT").confidence_encoding == "letter"
+    assert get_product("LANDSAT_NRT").confidence_levels == ("h", "m", "l")
+
+
 def test_confidence_normalisation_covers_all_encodings() -> None:
     """Words and letters normalise; numeric confidence stays uncategorised."""
     product = get_product("MODIS_SP")
@@ -503,6 +587,10 @@ def test_confidence_normalisation_covers_all_encodings() -> None:
     assert normalise_confidence("n", nrt_product) == "nominal"
     assert normalise_confidence("l", nrt_product) == "low"
     assert normalise_confidence("nominal h", nrt_product) == "nominal"
+    landsat = get_product("LANDSAT_NRT")
+    assert normalise_confidence("H", landsat) == "high"
+    assert normalise_confidence("M", landsat) == "nominal"
+    assert normalise_confidence("L", landsat) == "low"
     assert normalise_confidence("85", modis_nrt) is None
     assert normalise_confidence("", product) is None
     assert normalise_confidence(None, product) is None

@@ -597,6 +597,12 @@ class FirmsProvider(BaseProvider):
         except ValueError:
             return None
         text = time_value.strip()
+        # FIRMS emits an integer-like HHMM value without leading zeroes:
+        # "9" means 00:09 UTC and "148" means 01:48 UTC. Parsing those
+        # directly with %H%M either rejects them or shifts the acquisition
+        # time, so restore the documented four-character width first.
+        if text.isdigit() and len(text) <= 4:
+            text = text.zfill(4)
         patterns: tuple[str, ...] = ("%H%M", "%H:%M", "%H:%M:%S")
         if text.isdigit() and len(text) == 6:
             patterns = ("%H%M%S", *patterns)

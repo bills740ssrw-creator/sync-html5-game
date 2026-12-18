@@ -5,16 +5,22 @@ fire-proximity alerts and `/api/v1` read endpoints are present. The official
 API pages were checked on **2026-12-16**; the API identified itself as version
 **4.3.0**.
 
-**Live-data status in the development environment:** no
-`AGRISIGNAL_FIRMS_MAP_KEY` is configured. Therefore no successful live FIRMS
-retrieval is claimed here. On 2026-12-16 a deliberate request with an invalid
-negative-test key reached the service and returned HTTP 400 `Invalid MAP_KEY.`;
-the adapter converted it to a sanitised `ProviderAuthenticationError`. This
-verifies connectivity and authentication failure handling, **not** data
-retrieval. Mocked provider tests and real PostgreSQL/PostGIS
-integration tests use explicitly labelled deterministic fixtures; they are not
-represented as NASA observations. The opt-in live test below is the way to
-verify real retrieval after configuring a free key.
+**Live-data status:** successful real retrievals were completed on
+**2026-12-18** using an environment-configured free MAP_KEY. Global area
+requests returned and parsed the following provider rows:
+
+| Product | Acquisition date | Parsed detections |
+| --- | --- | ---: |
+| `MODIS_SP` | 2024-05-01 | 12,289 |
+| `VIIRS_SNPP_SP` | 2024-05-01 | 67,023 |
+| `VIIRS_NOAA20_SP` | 2024-05-01 | 62,640 |
+| `VIIRS_NOAA21_SP` | 2024-05-01 | 60,797 |
+| `LANDSAT_NRT` | 2024-05-01 | 2,023 |
+| `MODIS_NRT` | 2026-12-16 | 6,613 |
+
+These counts are live provider results, not fixtures. They verify retrieval
+and parsing, not continuous coverage. Mocked provider tests and real
+PostgreSQL/PostGIS integration tests remain explicitly labelled as such.
 
 ## 1. Service and credentials
 
@@ -63,16 +69,18 @@ sources are available.
 | `VIIRS_NOAA21_SP`, `VIIRS_NOAA21_NRT` | NOAA-21 / VIIRS | 375 m | SP daily; NRT orbit-driven, catalogue cadence 3-hourly | Global |
 | `LANDSAT_NRT` | Landsat 8/9 / OLI + TIRS | 30 m | NRT; 16-day per-satellite revisit | **US and Canada only** |
 
-Confidence remains product-specific. Standard products use categorical values;
-VIIRS NRT commonly uses `l` / `n` / `h`, normalised to `low` / `nominal` /
-`high`; MODIS NRT can report a numeric percentage. The raw value is always kept
-in `confidence_raw`. A percentage is **not** silently recategorised as a VIIRS
-category, so its normalised category can be null while the original evidence is
-preserved.
+Confidence remains product-specific. Live responses show numeric 0–100 values
+for both MODIS SP and NRT; these remain uncategorised rather than being
+silently recategorised as VIIRS confidence. VIIRS SP and NRT use `l` / `n` /
+`h`, normalised to `low` / `nominal` / `high`. Landsat NRT uses `L` / `M` /
+`H`; its medium category maps to AgriSignal's `nominal` vocabulary. The raw
+value is always kept in `confidence_raw`.
 
 The CSV parser is header-driven. It accepts separate `acq_date` + `acq_time`
-columns (including the usual `HHMM` value) and a combined `acquisition_time`;
-`bright_ti4` or `brightness` supplies the primary brightness value. Unknown
+columns and a combined `acquisition_time`. Live `acq_time` values omit leading
+zeroes, so the parser restores the four-character UTC `HHMM` width: `9` means
+00:09 and `148` means 01:48. `bright_ti4` or `brightness` supplies the primary
+brightness value. Unknown
 columns such as `scan`, `track`, `instrument` and secondary brightness bands are
 retained in `quality_flags`. Missing numeric fields remain SQL `NULL`, never
 zero. Coordinates, timestamps and required headers are validated.
@@ -289,8 +297,8 @@ successful data test.
 
 ## 9. Remaining limitations
 
-- No successful live FIRMS data retrieval was possible in the current
-  environment because no valid MAP_KEY was supplied.
+- Live verification sampled the products and dates listed above; it does not
+  establish continuous coverage for every product, date or location.
 - The area CSV service has no stable row identifier; the deterministic key is
   AgriSignal's documented surrogate, not an official NASA detection id.
 - A detection response does not prove complete observation coverage. Consult

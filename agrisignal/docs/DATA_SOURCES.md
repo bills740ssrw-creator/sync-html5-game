@@ -58,9 +58,9 @@ guaranteed).
 * A detection is a satellite pixel classified as fire, **not** a perimeter or
   proof that a field is burning. Alerts report proximity only; no wind, spread,
   damage or agronomic prediction is generated.
-* Full reference and live-test instructions:
-  [FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md). No successful live retrieval is
-  claimed for the current environment because no valid MAP_KEY was supplied.
+* Full reference, live-verification counts and live-test instructions:
+  [FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md). Real MODIS, VIIRS and Landsat
+  responses were retrieved and parsed successfully on 2026-12-18.
 
 ## 1. Planned integrations
 

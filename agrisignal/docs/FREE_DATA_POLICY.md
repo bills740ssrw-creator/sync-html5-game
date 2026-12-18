@@ -77,12 +77,12 @@ Reference: [NASA POWER documentation](https://power.larc.nasa.gov/docs/) ·
 | Request limits | Bounding box is `west,south,east,north` or `world`; `DAY_RANGE` is **1–5**. Nine sources are supported, including Landsat NRT for US/Canada only |
 | Quota | **5000 transactions per 10-minute interval** per MAP_KEY. Large requests may count as multiple transactions. The client caches, rate-limits and backs off |
 | Licence | NASA Earth Science open data policy; FIRMS attribution is stored with each detection |
-| Known limitations | A detection is a pixel classified as fire, not a perimeter or proof that a farm burns. Cloud, gaps and sensor semantics matter. Confidence encodings differ; MODIS NRT percentages are not recategorised as VIIRS categories |
+| Known limitations | A detection is a pixel classified as fire, not a perimeter or proof that a farm burns. Cloud, gaps and sensor semantics matter. Confidence encodings differ; MODIS SP/NRT percentages are not recategorised as VIIRS categories |
 | AgriSignal use | Evidence-backed **proximity** alerts with distance, freshness and triggering observations. No wind, fire-spread or agricultural recommendation is inferred |
 
 Integration details, deterministic identity, PostGIS behaviour and test tiers:
-[FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md). No successful live retrieval is
-claimed in the current environment because no valid MAP_KEY was supplied.
+[FIRMS_INTEGRATION.md](FIRMS_INTEGRATION.md). Real MODIS, VIIRS and Landsat
+responses were retrieved and parsed successfully on 2026-12-18.
 
 Reference: [FIRMS API](https://firms.modaps.eosdis.nasa.gov/api/) ·
 [area service](https://firms.modaps.eosdis.nasa.gov/api/area/) ·
