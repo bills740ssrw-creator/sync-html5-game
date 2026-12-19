@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
+import { AuthProvider } from "@/lib/auth";
+
 export const metadata: Metadata = {
   title: {
     default: "AgriSignal",
@@ -39,7 +41,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-dvh bg-background font-sans text-foreground">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

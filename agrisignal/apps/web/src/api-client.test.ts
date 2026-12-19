@@ -89,4 +89,62 @@ describe("ApiClient", () => {
     expect(error.code).toBe("timeout");
     expect(error.status).toBe(0);
   });
+
+  it("sends the bearer token when one is configured", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(200, { items: [], total: 0, limit: 50, offset: 0 }));
+    const client = new ApiClient({
+      baseUrl: "http://api.test",
+      fetchImpl,
+      getToken: () => "token-abc",
+    });
+
+    await client.listFarms({ limit: 50 });
+    const init = fetchImpl.mock.calls[0][1] as RequestInit;
+    const headers = init.headers as Record<string, string>;
+    expect(headers.authorization).toBe("Bearer token-abc");
+  });
+
+  it("omits the authorization header when no token is configured", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(200, { items: [], total: 0, limit: 50, offset: 0 }));
+    const client = new ApiClient({ baseUrl: "http://api.test", fetchImpl });
+
+    await client.listFarms();
+    const init = fetchImpl.mock.calls[0][1] as RequestInit;
+    expect(init.headers).toBeUndefined();
+  });
+
+  it("builds list paths and pagination queries", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(200, { items: [], total: 0, limit: 10, offset: 20 }));
+    const client = new ApiClient({ baseUrl: "http://api.test", fetchImpl });
+
+    await client.listFireAlerts({ status: "active", limit: 10, offset: 20 });
+    expect(fetchImpl.mock.calls[0][0]).toBe(
+      "http://api.test/api/v1/fire-alerts?status=active&limit=10&offset=20",
+    );
+  });
+
+  it("expands a fire bounding box into query parameters", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(200, { items: [], total: 0, limit: 50, offset: 0 }));
+    const client = new ApiClient({ baseUrl: "http://api.test", fetchImpl });
+
+    await client.listFires({ bbox: [77.0, 19.0, 78.0, 20.0], min_confidence: "high" });
+    expect(fetchImpl.mock.calls[0][0]).toBe(
+      "http://api.test/api/v1/fires?min_confidence=high&west=77&south=19&east=78&north=20",
+    );
+  });
+
+  it("posts ingestion requests to the right endpoints", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(202, { id: "job-1", status: "queued" }));
+    const client = new ApiClient({ baseUrl: "http://api.test", fetchImpl });
+
+    await client.requestFirmsIngestion({
+      field_id: "f-1",
+      start_date: "2026-12-13",
+      end_date: "2026-12-13",
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://api.test/api/v1/ingestion/firms");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toMatchObject({ field_id: "f-1" });
+  });
 });
