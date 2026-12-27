@@ -17,6 +17,7 @@ import pytest
 
 from app.db.models.farm import Field
 from app.db.models.ingestion import IngestionJob
+from ingestion import tasks as tasks_module
 from ingestion.providers.base import (
     ObservationValue,
     Provenance,
@@ -198,6 +199,46 @@ def test_provider_failure_is_recorded_and_re_raised_for_the_queue() -> None:
     assert job.error_detail is not None
     assert job.error_detail["error_type"] == "ProviderTimeoutError"
     assert "timeout" in job.error_detail["message"]
+
+
+def test_failure_recording_rolls_back_an_aborted_transaction_first() -> None:
+    """A database failure must not prevent the attempt/job failure being stored."""
+    order: list[str] = []
+    session = _fake_session(job=_job())
+    session.rollback.side_effect = lambda: order.append("rollback")
+    session.commit.side_effect = lambda: order.append("commit")
+
+    tasks_module._record_failure(
+        session,
+        job_id=JOB_ID,
+        attempt=None,
+        error=RuntimeError("flush failed"),
+        duration_ms=5,
+    )
+
+    session.rollback.assert_called_once()
+    assert order[0] == "rollback"
+    assert "commit" in order
+
+
+def test_firms_failure_recording_rolls_back_an_aborted_transaction_first() -> None:
+    """The FIRMS failure path gets the same transaction cleanup."""
+    order: list[str] = []
+    session = _fake_session(job=_job())
+    session.rollback.side_effect = lambda: order.append("rollback")
+    session.commit.side_effect = lambda: order.append("commit")
+
+    tasks_module._record_firms_failure(
+        session,
+        job_id=JOB_ID,
+        attempt=None,
+        error=RuntimeError("flush failed"),
+        duration_ms=5,
+    )
+
+    session.rollback.assert_called_once()
+    assert order[0] == "rollback"
+    assert "commit" in order
 
 
 def test_missing_job_is_reported() -> None:

@@ -238,6 +238,9 @@ def _record_failure(
 ) -> None:
     """Persist the failure of an attempt and of its job."""
     try:
+        # The failure may have been a database error that left the transaction
+        # aborted; clear it so the failure records can still be written.
+        session.rollback()
         service = IngestionService(session)
         if attempt is not None:
             service.finish_attempt(
@@ -504,6 +507,9 @@ def _record_firms_failure(
     from app.services.fires import FIRMS_PROVIDER
 
     try:
+        # The failure may have been a database error that left the transaction
+        # aborted; clear it so the failure records can still be written.
+        session.rollback()
         service = IngestionService(session)
         if attempt is not None:
             service.finish_attempt(
