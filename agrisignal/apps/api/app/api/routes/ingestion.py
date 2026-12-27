@@ -28,7 +28,7 @@ def request_power_ingestion(
     session: DbSession,
 ) -> IngestionJobResponse:
     """Request NASA POWER daily data and enqueue the background ingestion task."""
-    job = IngestionService(session).request_power_ingestion(
+    result = IngestionService(session).request_power_ingestion(
         user_id=current_user.id,
         field_id=body.field_id,
         start_date=body.start_date,
@@ -36,12 +36,15 @@ def request_power_ingestion(
         parameters=tuple(body.parameters) if body.parameters else None,
     )
 
-    # Imported here because the worker imports API services; a module-level
-    # import would create an API/worker circular import.
-    from ingestion.tasks import ingest_power_daily
+    # Identical requests reuse the existing job; only a newly created job is
+    # enqueued so a duplicate request never repeats provider calls.
+    if result.created:
+        # Imported here because the worker imports API services; a module-level
+        # import would create an API/worker circular import.
+        from ingestion.tasks import ingest_power_daily
 
-    ingest_power_daily(str(job.id))
-    return IngestionJobResponse.model_validate(job)
+        ingest_power_daily(str(result.job.id))
+    return IngestionJobResponse.model_validate(result.job)
 
 
 @router.post("/firms", status_code=status.HTTP_202_ACCEPTED, response_model=IngestionJobResponse)
@@ -57,7 +60,7 @@ def request_firms_ingestion(
     except ValueError as exc:
         raise ValidationError("start_date and end_date must use the YYYY-MM-DD format") from exc
 
-    job = FirmsIngestionService(session).request_ingestion(
+    result = FirmsIngestionService(session).request_ingestion(
         user_id=current_user.id,
         field_id=body.field_id,
         start_date=start_date,
@@ -66,12 +69,15 @@ def request_firms_ingestion(
         radius_km=body.radius_km,
     )
 
-    # Imported here because the worker imports API services; a module-level
-    # import would create an API/worker circular import.
-    from ingestion.tasks import ingest_firms_area
+    # Only a newly created job is enqueued; a reused job must not call the
+    # provider again.
+    if result.created:
+        # Imported here because the worker imports API services; a module-level
+        # import would create an API/worker circular import.
+        from ingestion.tasks import ingest_firms_area
 
-    ingest_firms_area(str(job.id))
-    return IngestionJobResponse.model_validate(job)
+        ingest_firms_area(str(result.job.id))
+    return IngestionJobResponse.model_validate(result.job)
 
 
 @router.get("/jobs/{job_id}", response_model=IngestionJobDetailResponse)

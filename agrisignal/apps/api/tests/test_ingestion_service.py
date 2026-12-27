@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import ValidationError
 from app.db.models.dataset import Dataset
@@ -37,14 +38,19 @@ def _dataset() -> Dataset:
     )
 
 
-def _observation(value: float | None, *, reason: str | None = None) -> IngestedObservation:
+def _observation(
+    value: float | None,
+    *,
+    reason: str | None = None,
+    observed_at: datetime = OBSERVED_AT,
+) -> IngestedObservation:
     return IngestedObservation(
         variable="T2M",
         value=value,
         unit="degC" if value is not None else None,
         native_unit="C",
-        observed_at=OBSERVED_AT,
-        period_end=OBSERVED_AT,
+        observed_at=observed_at,
+        period_end=observed_at,
         observation_type="daily_mean",
         quality_flags={"source": ["MERRA2"]},
         missing_data_reason=reason,
@@ -215,3 +221,99 @@ def test_store_result_is_idempotent() -> None:
     assert outcome.written == 0
     assert outcome.skipped == 1
     service._observations.add_all.assert_not_called()
+
+
+def test_store_result_does_not_advance_freshness_for_missing_values() -> None:
+    """A missing observation is not fresh data and cannot move freshness forward."""
+    session = Mock()
+    service = IngestionService(session)
+    dataset = _dataset()
+    job = SimpleNamespace(
+        id=uuid.uuid4(),
+        field_id=uuid.uuid4(),
+        status="running",
+        error_detail=None,
+        completed_at=None,
+    )
+    service._jobs = Mock()  # noqa: SLF001
+    service._jobs.get_job.return_value = job
+    service._observations = Mock()  # noqa: SLF001
+    service._observations.existing_idempotency_keys.return_value = set()
+    service._coverage = Mock()  # noqa: SLF001
+
+    outcome = service.store_result(
+        job_id=job.id,
+        dataset=dataset,
+        observations=[
+            _observation(20.24),
+            _observation(
+                None,
+                reason="provider_fill_value",
+                observed_at=datetime(2024, 1, 2, tzinfo=UTC),
+            ),
+        ],
+        provenance={"provider": "NASA_POWER"},
+        coverage=IngestedCoverage(temporal_resolution="daily"),
+    )
+
+    assert outcome.missing == 1
+    service._coverage.upsert_freshness.assert_called_once()  # noqa: SLF001
+    kwargs = service._coverage.upsert_freshness.call_args.kwargs  # noqa: SLF001
+    assert kwargs["latest_observed_at"] == OBSERVED_AT
+
+
+def test_power_date_range_is_inclusive_and_capped_at_366_days() -> None:
+    """366 inclusive days are allowed; 367 inclusive days are rejected."""
+    session = Mock()
+    service = IngestionService(session)
+    field_id = uuid.uuid4()
+    service._fields = Mock()  # noqa: SLF001
+    service._fields.get_owned.return_value = SimpleNamespace(id=field_id)  # noqa: SLF001
+    service._jobs = Mock()  # noqa: SLF001
+    service._jobs.get_job_by_idempotency_key.return_value = None  # noqa: SLF001
+
+    with pytest.raises(ValidationError, match="366 days"):
+        service.request_power_ingestion(
+            user_id=uuid.uuid4(),
+            field_id=field_id,
+            start_date=date(2024, 1, 1),
+            end_date=date(2025, 1, 1),
+            parameters=("T2M",),
+        )
+
+    result = service.request_power_ingestion(
+        user_id=uuid.uuid4(),
+        field_id=field_id,
+        start_date=date(2024, 1, 1),
+        end_date=date(2024, 12, 31),
+        parameters=("T2M",),
+    )
+
+    assert result.created is True
+    service._jobs.add_job.assert_called_once()  # noqa: SLF001
+
+
+def test_power_duplicate_request_race_returns_the_winning_job() -> None:
+    """An idempotency-key collision during commit reuses the concurrent job."""
+    session = Mock()
+    service = IngestionService(session)
+    field_id = uuid.uuid4()
+    existing = SimpleNamespace(id=uuid.uuid4())
+    service._fields = Mock()  # noqa: SLF001
+    service._fields.get_owned.return_value = SimpleNamespace(id=field_id)  # noqa: SLF001
+    service._jobs = Mock()  # noqa: SLF001
+    service._jobs.get_job_by_idempotency_key.side_effect = [None, existing]  # noqa: SLF001
+    session.commit.side_effect = IntegrityError("INSERT", {}, Exception("duplicate key"))
+
+    result = service.request_power_ingestion(
+        user_id=uuid.uuid4(),
+        field_id=field_id,
+        start_date=date(2024, 1, 1),
+        end_date=date(2024, 1, 2),
+        parameters=("T2M",),
+    )
+
+    assert result.created is False
+    assert result.job is existing
+    session.rollback.assert_called_once()
+    session.refresh.assert_not_called()

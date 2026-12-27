@@ -18,7 +18,7 @@ live value is quoted.
 
 POWER (Prediction Of Worldwide Energy Resources) is the NASA Langley Research
 Center project that publishes **analysis-ready, reanalysis-based** solar and
-meteorological data over the globe. AgriSignal uses the **agricultural
+meteorological data over the globe. AgroSat uses the **agricultural
 community** (`community=AG`), which exposes the agronomically relevant subset
 of the parameters.
 
@@ -53,7 +53,7 @@ Native resolution is **per parameter family**, not per dataset:
 ## 2. Endpoints implemented
 
 Base URL: `https://power.larc.nasa.gov`. **No API key is required** — the
-public temporal API is open, and AgriSignal stores no POWER credential.
+public temporal API is open, and AgroSat stores no POWER credential.
 
 The adapter declares and uses six temporal routes:
 
@@ -143,7 +143,7 @@ requested period: `MERRA2` for the reanalysis years and `FLASHFLUX` for the
 near-real-time tail, so a recent request lists both.
 
 The `coordinates` array is **longitude-first** and its third element is the
-grid-cell elevation in metres — AgriSignal reads it as `grid_elevation_m`
+grid-cell elevation in metres — AgroSat reads it as `grid_elevation_m`
 (ADR-0009).
 
 Regional responses are a `FeatureCollection`: one `Feature` per grid cell,
@@ -215,7 +215,7 @@ Caveats:
 
 ## 6. Unit normalisation
 
-Values are stored in AgriSignal's canonical unit vocabulary
+Values are stored in AgroSat's canonical unit vocabulary
 (`UNIT_NORMALISATION` in `workers/ingestion/providers/parameters.py`):
 
 | POWER native unit | Canonical unit |
@@ -272,7 +272,8 @@ by `IngestionService.store_result()` after a successful fetch:
   not_applicable`.
 - `spatial_coverage` — the field boundary geometry, `status = "available"` and
   the validity window.
-- `data_freshness` — per variable: `latest_observed_at`, `latest_ingested_at`
+- `data_freshness` — per variable: `latest_observed_at` (the newest present
+  value; explicit missing observations do not advance it), `latest_ingested_at`
   and `status = "fresh"` (vocabulary `fresh | stale | unknown`).
 - `quality_information` — the number of missing values, recorded as the
   `missing_data` quality flag with the reason `provider_fill_value`.
@@ -286,15 +287,15 @@ The shared base class (`workers/ingestion/providers/base.py`) implements the
 HTTP concerns for every adapter:
 
 - **Response cache** (`cache.py`) — a filesystem cache under
-  `AGRISIGNAL_POWER_CACHE_DIR` (default `var/cache/power`). The key is the
+  `AGROSAT_POWER_CACHE_DIR` (default `var/cache/power`). The key is the
   SHA-256 of the URL plus the sorted query parameters; entries expire after
-  `AGRISIGNAL_POWER_CACHE_TTL_SECONDS` (default 3600). A cached payload is
+  `AGROSAT_POWER_CACHE_TTL_SECONDS` (default 3600). A cached payload is
   returned with `from_cache: true` and the *cache* timestamp as
   `retrieved_at`, so it never masquerades as a fresh response.
 - **Client-side rate limiting** (`rate_limit.py`) — a minimum interval
-  between calls, derived from `AGRISIGNAL_POWER_RATE_LIMIT_PER_SECOND`
+  between calls, derived from `AGROSAT_POWER_RATE_LIMIT_PER_SECOND`
   (default `0.5`, i.e. one request every two seconds).
-- **Retries with exponential backoff** — `AGRISIGNAL_POWER_MAX_RETRIES`
+- **Retries with exponential backoff** — `AGROSAT_POWER_MAX_RETRIES`
   (default 3) attempts; the delay is `base × 2^(attempt-1)` with jitter, and a
   `Retry-After` header is honoured when the service sends one.
 - **Error classification** (`errors.py`) — three dispositions:
@@ -336,7 +337,7 @@ together with its attempts.
 
 The service validates the request before the job is created: the field must
 belong to the authenticated user, `end_date` must not precede `start_date`,
-the range must not exceed **366 days**, the parameters must exist in the
+the range must not exceed **366 days** inclusive, the parameters must exist in the
 catalogue and be available at daily resolution, and the idempotency key
 (`NASA_POWER:daily:<field>:<start>:<end>:<sorted codes>`) must be new.
 
@@ -353,12 +354,12 @@ processes the queued jobs and stops.
 **Live test against the real service** (opt-in, skipped by default):
 
 ```powershell
-$env:AGRISIGNAL_RUN_LIVE_TESTS = "1"
+$env:AGROSAT_RUN_LIVE_TESTS = "1"
 .\.venv\Scripts\python.exe -m pytest workers\ingestion\tests\test_power_live.py -v
 ```
 
 Without the environment variable the live test is skipped with the reason
-"set AGRISIGNAL_RUN_LIVE_TESTS=1 to run live provider tests".
+"set AGROSAT_RUN_LIVE_TESTS=1 to run live provider tests".
 
 ## 10. Licence and attribution
 
@@ -369,7 +370,7 @@ Without the environment variable the live test is skipped with the reason
   here as the project's catalogue entry rather than as a quotation from the
   cited page.
 - NASA asks that users cite the POWER project, including the **service name**,
-  the **version number** and the **date accessed**. AgriSignal records the
+  the **version number** and the **date accessed**. AgroSat records the
   service name (`NASA POWER`), the API version (`header.api.version`, e.g.
   `v2.10.5`) and the retrieval date (`retrieved_at`) in the provenance of every
   observation.

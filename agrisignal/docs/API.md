@@ -7,7 +7,7 @@ described in §5. These conventions bind all present and future endpoints.
 ## 1. Versioning strategy
 
 - **URL-versioned: `/api/v1/...`** (ADR-007). The prefix comes from
-  `AGRISIGNAL_API_V1_PREFIX` and is applied to the whole router tree.
+  `AGROSAT_API_V1_PREFIX` and is applied to the whole router tree.
 - Within `v1`, changes are **additive only**: new optional fields, new
   endpoints, new optional query parameters. Removing or renaming anything is a
   breaking change → new major prefix (`/api/v2`) mounted alongside `v1` for a
@@ -26,8 +26,8 @@ described in §5. These conventions bind all present and future endpoints.
   so it can be re-hashed when the cost factors change.
 - A successful login returns a signed **HS256 JWT** (`access_token`,
   `token_type`, `expires_at`, `user`). The token subject is the user id; the
-  signing key comes from `AGRISIGNAL_AUTH_SECRET` and the lifetime from
-  `AGRISIGNAL_AUTH_TOKEN_TTL_MINUTES`. In production the app refuses to start
+  signing key comes from `AGROSAT_AUTH_SECRET` and the lifetime from
+  `AGROSAT_AUTH_TOKEN_TTL_MINUTES`. In production the app refuses to start
   while the secret is missing or still the development default.
 - Protected routes read the token through the `get_current_user` dependency, so
   no route parses the `Authorization` header itself. Missing, malformed,
@@ -87,7 +87,7 @@ described in §5. These conventions bind all present and future endpoints.
 - Health semantics: `GET /api/v1/health/live` — 200 iff process serving;
   `GET /api/v1/health/ready` — 200 with per-component status, degrades with
   `{"status": "degraded"}` rather than erroring during outages.
-- CORS: allow-list from `AGRISIGNAL_CORS_ORIGINS`; no wildcard in production.
+- CORS: allow-list from `AGROSAT_CORS_ORIGINS`; no wildcard in production.
 
 ## 5. Endpoint catalogue (`/api/v1`)
 
@@ -150,14 +150,19 @@ geometry without an SRID is rejected; the stored SRID is always
 optional list of NASA POWER parameter codes. It creates an ingestion job with a
 deterministic idempotency key (the same request never creates a second job),
 commits it and enqueues the Huey task; the response is `202 Accepted` with the
-job record. `GET /ingestion/jobs/{job_id}` reports the job status, its attempt
-history and the error detail of a failed attempt. Parameter codes are
-validated against the provider catalogue before the request is accepted.
+job record. An identical request that reuses an existing job returns that job
+and does **not** enqueue the task again, so a completed or running ingestion is
+never repeated by a duplicate POST. `GET /ingestion/jobs/{job_id}` reports the
+job status, its attempt history and the error detail of a failed attempt.
+Parameter codes are validated against the provider catalogue before the request
+is accepted.
 
 `POST /ingestion/firms` accepts `field_id`, ISO `start_date`/`end_date`, an
-optional FIRMS `product` (default `AGRISIGNAL_FIRMS_DEFAULT_PRODUCT`) and `radius_km` (default 25,
+optional FIRMS `product` (default `AGROSAT_FIRMS_DEFAULT_PRODUCT`) and `radius_km` (default 25,
 maximum 500). The window is limited to five days, the FIRMS service maximum.
-It enqueues the independent `ingest_firms_area` Huey task and returns `202`.
+A newly created job enqueues the independent `ingest_firms_area` Huey task and
+returns `202`; a duplicate request returns the existing job without enqueueing
+it again.
 
 Fire reads are paginated. `GET /fires` accepts `west`, `south`, `east`, `north`
 as one complete bbox (at most 10 degrees per axis), plus `product`,

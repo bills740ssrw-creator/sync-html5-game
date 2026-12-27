@@ -20,6 +20,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, ValidationError
@@ -74,6 +75,18 @@ class IngestionOutcome:
     skipped: int
     missing: int
     dataset_code: str
+
+
+@dataclass(frozen=True)
+class RequestedJob:
+    """Result of an idempotent ingestion request.
+
+    ``created`` is False when an identical earlier request returned the
+    existing job; callers must not enqueue such a job again.
+    """
+
+    job: IngestionJob
+    created: bool
 
 
 def observation_idempotency_key(
@@ -131,14 +144,14 @@ class IngestionService:
         start_date: date,
         end_date: date,
         parameters: tuple[str, ...] | None = None,
-    ) -> IngestionJob:
+    ) -> RequestedJob:
         """Record an idempotent NASA POWER ingestion job for one field."""
         field = self._fields.get_owned(field_id, user_id)
         if field is None:
             raise NotFoundError("field not found")
         if end_date < start_date:
             raise ValidationError("end_date must not be before start_date")
-        if (end_date - start_date).days > MAX_DATE_RANGE_DAYS:
+        if (end_date - start_date).days + 1 > MAX_DATE_RANGE_DAYS:
             raise ValidationError(
                 f"the requested date range must not exceed {MAX_DATE_RANGE_DAYS} days"
             )
@@ -152,7 +165,7 @@ class IngestionService:
         )
         existing = self._jobs.get_job_by_idempotency_key(idempotency_key)
         if existing is not None:
-            return existing
+            return RequestedJob(job=existing, created=False)
 
         job = IngestionJob(
             provider=POWER_PROVIDER,
@@ -167,7 +180,16 @@ class IngestionService:
             max_attempts=3,
         )
         self._jobs.add_job(job)
-        self._session.commit()
+        try:
+            self._session.commit()
+        except IntegrityError:
+            # A concurrent identical request may have won the unique-key race;
+            # return its job instead of failing this caller.
+            self._session.rollback()
+            existing = self._jobs.get_job_by_idempotency_key(idempotency_key)
+            if existing is not None:
+                return RequestedJob(job=existing, created=False)
+            raise
         self._session.refresh(job)
         logger.info(
             "ingestion.job.created",
@@ -178,7 +200,7 @@ class IngestionService:
             end=end_date.isoformat(),
             parameters=list(codes),
         )
-        return job
+        return RequestedJob(job=job, created=True)
 
     @staticmethod
     def _default_parameters() -> tuple[str, ...]:
@@ -302,9 +324,12 @@ class IngestionService:
             )
             rows.append(row)
             written += 1
-            current = latest_observed.get(observation.variable)
-            if current is None or observation.observed_at > current:
-                latest_observed[observation.variable] = observation.observed_at
+            if observation.value is not None:
+                # A missing observation is not fresh data: it must not move
+                # the variable's latest observed timestamp forward.
+                current = latest_observed.get(observation.variable)
+                if current is None or observation.observed_at > current:
+                    latest_observed[observation.variable] = observation.observed_at
 
         if rows:
             self._observations.add_all(rows)
