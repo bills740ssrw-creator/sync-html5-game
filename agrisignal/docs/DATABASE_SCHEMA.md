@@ -1,6 +1,6 @@
 # Database Schema
 
-Reference for the AgriSignal relational schema as of Milestone 2. The source of
+Reference for the AgroSat relational schema as of Milestone 2. The source of
 truth is the SQLAlchemy ORM under `apps/api/app/db/models/`; the hand-written
 Alembic migrations under `apps/api/migrations/versions/` must describe exactly
 the same schema.
@@ -256,6 +256,11 @@ Checks: `ck_spatial_coverage_status_valid` — `status IN ('available',
 Indexes: `ix_spatial_coverage_dataset_id`, **GiST**
 `ix_spatial_coverage_geometry`.
 
+One row is kept per distinct footprint and dataset/variable: ingesting another
+field adds its footprint (compared with `ST_Equals` in PostGIS) instead of
+replacing the previous one, and re-ingesting the same footprint updates that
+row.
+
 ### 2.10 `temporal_coverage`
 
 Which periods a dataset covers, and how completely.
@@ -276,6 +281,12 @@ Which periods a dataset covers, and how completely.
 Checks: `ck_temporal_coverage_status_valid` — `status IN ('complete', 'gappy',
 'delayed', 'not_applicable')`.
 Index: `ix_temporal_coverage_dataset_id`.
+
+The row is merged per ingestion window, not overwritten: `start_at`/`end_at`
+span the earliest to latest ingested window, `actual_count` accumulates newly
+stored observations, and disjoint windows mark the row `gappy`. Freshness rows
+likewise keep the newest observed/ingested timestamps so re-ingesting older
+data never moves them backwards.
 
 ### 2.11 `provider_availability`
 
@@ -686,8 +697,8 @@ cd ..\..
 ```
 
 The Alembic environment (`apps/api/migrations/env.py`) reads the URL from
-`AGRISIGNAL_DATABASE_URL`; the URL is **not** stored in `alembic.ini`. If the
-variable is missing, the migration stops with "AGRISIGNAL_DATABASE_URL is not
+`AGROSAT_DATABASE_URL`; the URL is **not** stored in `alembic.ini`. If the
+variable is missing, the migration stops with "AGROSAT_DATABASE_URL is not
 configured. Copy .env.example to .env or export the variable before running
 migrations."
 

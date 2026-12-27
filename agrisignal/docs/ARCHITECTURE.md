@@ -1,4 +1,4 @@
-# AgriSignal Architecture
+# AgroSat Architecture
 
 Status: Milestone 2 (M2.1, M2.2 and M2.3 implemented — schema, NASA POWER and
 NASA FIRMS ingestion, fire-proximity alerts, storage abstraction, Huey worker,
@@ -7,7 +7,7 @@ direction later milestones follow, so new code has a target.
 
 ## 1. System overview
 
-AgriSignal transforms satellite observations, meteorological data and
+AgroSat transforms satellite observations, meteorological data and
 agricultural models into actionable recommendations for farmers. It is built
 as a **modular monolith**: one deployable Python runtime (API + background
 workers) and one Next.js web app, with strictly enforced module boundaries
@@ -136,7 +136,10 @@ owner in SQL, not checked afterwards. Three rules are enforced by the
 database itself: a missing observation needs a `missing_data_reason`, a
 present value needs a unit, and every observation needs provenance. Raster
 payloads never enter PostgreSQL: `raster_assets` stores an object key, a
-checksum and a footprint only.
+checksum and a footprint only. Coverage is accumulated rather than overwritten:
+spatial coverage keeps one row per distinct footprint, temporal coverage merges
+ingestion windows (marking gaps `gappy`), and freshness timestamps never move
+backwards.
 
 ### 5.2 Provider abstraction and NASA POWER
 
