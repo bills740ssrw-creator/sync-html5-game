@@ -6,7 +6,7 @@ guidance. Plaintext passwords never leave this module: the API layer receives
 a hash string and nothing else.
 
 Access tokens are signed **HS256 JWTs** (`PyJWT`). The signing key comes from
-`AGRISIGNAL_AUTH_SECRET` and is mandatory in production.
+`AGROSAT_AUTH_SECRET` and is mandatory in production.
 
 Nothing here talks to the database — services own persistence.
 """
@@ -37,7 +37,7 @@ def _dummy_hash() -> str:
     of "unknown email" and "wrong password" comparable, so account existence
     cannot be probed by timing.
     """
-    return _hasher.hash("agrisignal-timing-equalisation-placeholder")
+    return _hasher.hash("agrosat-timing-equalisation-placeholder")
 
 
 def hash_password(password: str) -> str:
@@ -60,7 +60,7 @@ def verify_password(password: str, encoded_hash: str) -> bool:
 
 def burn_password_comparison_time() -> None:
     """Spend the same work as a real verification for an unknown account."""
-    verify_password("agrisignal-timing-equalisation-placeholder", _dummy_hash())
+    verify_password("agrosat-timing-equalisation-placeholder", _dummy_hash())
 
 
 def password_needs_rehash(encoded_hash: str) -> bool:
@@ -104,9 +104,17 @@ def decode_access_token(token: str, *, secret: str, algorithm: str = "HS256") ->
     must not distinguish between those cases for the client.
     """
     try:
-        return jwt.decode(token, secret, algorithms=[algorithm])
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=[algorithm],
+            options={"require": ["exp", "typ", "sub"]},
+        )
     except jwt.PyJWTError as exc:
         raise TokenError(f"invalid token: {type(exc).__name__}") from exc
+    if payload.get("typ") != "access":
+        raise TokenError("unexpected token type")
+    return payload
 
 
 def user_id_from_token(payload: dict[str, Any]) -> uuid.UUID:

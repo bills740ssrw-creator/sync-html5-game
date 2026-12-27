@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
+import jwt
 import pytest
 from sqlalchemy.orm import Session
 
@@ -171,3 +172,72 @@ def test_invalid_token_is_unauthorized(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(UnauthorizedError):
         service.authenticate_token("not-a-token")
+
+
+def test_inactive_account_still_verifies_the_password_hash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An inactive account cannot be detected by a missing password check."""
+    settings = Settings(env="test", auth_secret=secrets.token_hex(32))
+    repository = FakeUserRepository()
+    user = _existing_user(email="inactive@example.test", password="correct password")
+    user.is_active = False
+    repository.users_by_email[user.email] = user
+    repository.users_by_id[user.id] = user
+    service = _service(monkeypatch, repository, settings)
+    calls: list[tuple[str, str]] = []
+
+    def fake_verify(password: str, encoded_hash: str) -> bool:
+        calls.append((password, encoded_hash))
+        return True
+
+    monkeypatch.setattr("app.services.auth.verify_password", fake_verify)
+
+    with pytest.raises(UnauthorizedError):
+        service.authenticate(email="inactive@example.test", password="correct password")
+
+    assert len(calls) == 1
+    assert calls[0][0] == "correct password"
+
+
+def test_token_without_expiry_claim_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A correctly signed token that never expires is not accepted."""
+    settings = Settings(env="test", auth_secret=secrets.token_hex(32))
+    repository = FakeUserRepository()
+    user = _existing_user(email="no-exp@example.test", password="correct password")
+    repository.users_by_email[user.email] = user
+    repository.users_by_id[user.id] = user
+    service = _service(monkeypatch, repository, settings)
+    now = int(datetime.now(UTC).timestamp())
+    token = jwt.encode(
+        {
+            "sub": str(user.id),
+            "email": user.email,
+            "iat": now,
+            "typ": "access",
+        },
+        settings.effective_auth_secret,
+        algorithm=settings.auth_algorithm,
+    )
+
+    with pytest.raises(UnauthorizedError):
+        service.authenticate_token(token)
+
+
+def test_token_with_wrong_type_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only access tokens are accepted by the bearer-token authenticator."""
+    settings = Settings(env="test", auth_secret=secrets.token_hex(32))
+    repository = FakeUserRepository()
+    user = _existing_user(email="wrong-type@example.test", password="correct password")
+    repository.users_by_email[user.email] = user
+    repository.users_by_id[user.id] = user
+    service = _service(monkeypatch, repository, settings)
+    token, _ = create_access_token(
+        user_id=user.id,
+        email=user.email,
+        secret=settings.effective_auth_secret,
+        extra_claims={"typ": "refresh"},
+    )
+
+    with pytest.raises(UnauthorizedError):
+        service.authenticate_token(token)

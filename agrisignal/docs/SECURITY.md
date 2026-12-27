@@ -10,9 +10,12 @@ milestones. This file is part of Definition-of-Done for auth-related work.
   authenticated user. Passwords are hashed with **Argon2id**
   (`argon2-cffi`) — never MD5/SHA/bcrypt-low — and the plaintext is never
   stored, logged or returned. The signing key comes from
-  `AGRISIGNAL_AUTH_SECRET`; in production the API refuses to start while it is
-  missing or still the development default. The token lifetime is
-  `AGRISIGNAL_AUTH_TOKEN_TTL_MINUTES`.
+  `AGROSAT_AUTH_SECRET`; in production the API refuses to start while it is
+  missing or still the development default. Outside production, an unset
+  secret falls back to a per-process random key (so tokens stop validating on
+  restart) and the published placeholder is ignored. The token lifetime is
+  `AGROSAT_AUTH_TOKEN_TTL_MINUTES`; tokens must carry `exp`, `sub` and
+  `typ=access`, and any token missing those claims is rejected with `401`.
 - Authentication failures are deliberately uniform: a missing, malformed,
   expired or wrongly signed token all answer `401` with the same generic
   message, so the API never discloses whether an account exists.
@@ -55,7 +58,7 @@ milestones. This file is part of Definition-of-Done for auth-related work.
 ## 4. Secrets management
 
 - **No secrets in code, tests, fixtures or docs. Ever.** Configuration comes
-  from `AGRISIGNAL_*` environment variables (see `.env.example`).
+  from `AGROSAT_*` environment variables (see `.env.example`).
 - `.env` is gitignored; only `.env.example` (placeholders) is committed.
 - Production: platform secret manager (or Docker secrets); secrets never in
   image layers or Compose files; rotation runbook documented before first

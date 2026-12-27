@@ -5,6 +5,7 @@ a `.env` file during local development) via pydantic-settings. Secrets are
 never hard-coded — see `.env.example` and docs/SECURITY.md.
 """
 
+import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -17,10 +18,17 @@ Environment = Literal["development", "test", "production"]
 
 # Local default from .env.example / docker-compose.yml — must never reach a
 # production database.
-_DEVELOPMENT_DEFAULT_PASSWORD = "agrisignal"
+_DEVELOPMENT_DEFAULT_PASSWORD = "agrosat"
 
-# Placeholder signing key that must never be used outside local development.
+# Placeholder signing key shipped in `.env.example`; it is refused in production
+# and never used at runtime because development falls back to a random secret.
 _DEVELOPMENT_DEFAULT_AUTH_SECRET = "dev-insecure-change-me"
+
+
+@lru_cache(maxsize=1)
+def _ephemeral_dev_secret() -> str:
+    """Return the per-process random signing key used outside production."""
+    return secrets.token_urlsafe(48)
 
 
 def _find_dotenv() -> str:
@@ -31,7 +39,7 @@ def _find_dotenv() -> str:
     up from this source file to the directory containing `pyproject.toml`.
     For installs whose source is not the repository (e.g. a Docker image where
     the package lives in site-packages), no marker is found and the previous
-    CWD-relative behaviour is kept — the container reads /opt/agrisignal/.env.
+    CWD-relative behaviour is kept — the container reads /opt/agrosat/.env.
     """
     for parent in Path(__file__).resolve().parents:
         if (parent / "pyproject.toml").is_file():
@@ -40,17 +48,17 @@ def _find_dotenv() -> str:
 
 
 class Settings(BaseSettings):
-    """Application settings, sourced from `AGRISIGNAL_*` environment variables."""
+    """Application settings, sourced from `AGROSAT_*` environment variables."""
 
     model_config = SettingsConfigDict(
-        env_prefix="AGRISIGNAL_",
+        env_prefix="AGROSAT_",
         env_file=_find_dotenv(),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
     # --- Application ---------------------------------------------------------
-    app_name: str = "AgriSignal API"
+    app_name: str = "AgroSat API"
     version: str = "0.1.0"
     env: Environment = "development"
     debug: bool = True
@@ -87,7 +95,7 @@ class Settings(BaseSettings):
     power_rate_limit_per_second: float = 0.5
     power_cache_ttl_seconds: int = 60 * 60
     power_cache_dir: Path = Path("var/cache/power")
-    power_user_agent: str = "AgriSignal/0.1 (+https://agrisignal.example)"
+    power_user_agent: str = "AgroSat/0.1 (+https://agrosat.example)"
 
     # --- Raster storage (ADR-0008) ------------------------------------------
     raster_storage_backend: Literal["local", "object"] = "local"
@@ -102,12 +110,12 @@ class Settings(BaseSettings):
     firms_timeout_seconds: float = 60.0
     firms_max_retries: int = 3
     firms_backoff_base_seconds: float = 2.0
-    # FIRMS allows 5000 transactions per MAP_KEY per 10 minutes. AgriSignal
+    # FIRMS allows 5000 transactions per MAP_KEY per 10 minutes. AgroSat
     # stays far below that budget: a request every five seconds.
     firms_rate_limit_per_second: float = 0.2
     firms_cache_ttl_seconds: int = 60 * 60
     firms_cache_dir: Path = Path("var/cache/firms")
-    firms_user_agent: str = "AgriSignal/0.1 (+https://agrisignal.example)"
+    firms_user_agent: str = "AgroSat/0.1 (+https://agrosat.example)"
     # Product used when a request does not name one (see the FIRMS adapter).
     firms_default_product: str = "VIIRS_SNPP_NRT"
     # Early-warning defaults: a detection within this distance of a field
@@ -131,7 +139,7 @@ class Settings(BaseSettings):
         if not self.is_production:
             return self
         if not self.database_url:
-            raise ValueError("AGRISIGNAL_DATABASE_URL must be set when AGRISIGNAL_ENV=production")
+            raise ValueError("AGROSAT_DATABASE_URL must be set when AGROSAT_ENV=production")
         url = make_url(self.database_url)
         username = url.username or ""
         password = url.password or ""
@@ -140,12 +148,12 @@ class Settings(BaseSettings):
             raise ValueError(
                 "production database must not use the development default or "
                 "empty/username-equal password; set POSTGRES_PASSWORD and build "
-                "AGRISIGNAL_DATABASE_URL from it"
+                "AGROSAT_DATABASE_URL from it"
             )
         if not self.auth_secret or self.auth_secret == _DEVELOPMENT_DEFAULT_AUTH_SECRET:
             raise ValueError(
-                "AGRISIGNAL_AUTH_SECRET must be set to a strong random value when "
-                "AGRISIGNAL_ENV=production"
+                "AGROSAT_AUTH_SECRET must be set to a strong random value when "
+                "AGROSAT_ENV=production"
             )
         return self
 
@@ -161,11 +169,11 @@ class Settings(BaseSettings):
         work never requires configuration; tokens then stop validating when the
         process restarts, which is the correct development behaviour.
         """
-        if self.auth_secret:
+        if self.auth_secret and self.auth_secret != _DEVELOPMENT_DEFAULT_AUTH_SECRET:
             return self.auth_secret
         if self.is_production:  # pragma: no cover - guarded by the validator above
-            raise RuntimeError("AGRISIGNAL_AUTH_SECRET is required in production")
-        return _DEVELOPMENT_DEFAULT_AUTH_SECRET
+            raise RuntimeError("AGROSAT_AUTH_SECRET is required in production")
+        return _ephemeral_dev_secret()
 
 
 @lru_cache

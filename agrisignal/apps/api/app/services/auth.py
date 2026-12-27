@@ -101,9 +101,10 @@ class AuthService:
             # Spend comparable time so account existence cannot be probed.
             burn_password_comparison_time()
             raise UnauthorizedError("invalid email or password")
-        if not user.is_active:
-            raise UnauthorizedError("invalid email or password")
-        if not verify_password(password, user.password_hash):
+        # Verify even for inactive accounts so that account state cannot be
+        # probed by timing either.
+        password_valid = verify_password(password, user.password_hash)
+        if not user.is_active or not password_valid:
             raise UnauthorizedError("invalid email or password")
 
         user.last_login_at = datetime.now(UTC)
