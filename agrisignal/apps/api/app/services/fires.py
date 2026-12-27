@@ -27,13 +27,19 @@ from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 from geoalchemy2 import Geography, Geometry
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, ValidationError
 from app.core.logging import get_logger
 from app.db.models.dataset import Dataset
 from app.db.models.farm import Field
-from app.db.models.fire import FireAlert, FireAlertDetection, FireDetection
+from app.db.models.fire import (
+    CONFIDENCE_LEVELS,
+    FireAlert,
+    FireAlertDetection,
+    FireDetection,
+)
 from app.db.models.ingestion import IngestionJob
 from app.db.repositories.datasets import CoverageRepository
 from app.db.repositories.farms import FieldRepository
@@ -44,7 +50,7 @@ from app.db.repositories.fires import (
 )
 from app.db.repositories.ingestion import IngestionRepository
 from app.services.datasets import DatasetService
-from app.services.ingestion import IngestionOutcome
+from app.services.ingestion import IngestionOutcome, RequestedJob
 from shared_types.geo import GeoPoint, to_postgis_ewkt
 
 logger = get_logger(__name__)
@@ -61,7 +67,7 @@ DEFAULT_ALERT_THRESHOLD_M = 25_000.0
 DEFAULT_ALERT_MAX_AGE_HOURS = 48.0
 
 #: FIRMS confidence vocabulary, ordered from weakest to strongest.
-CONFIDENCE_ORDER = ("low", "nominal", "high")
+CONFIDENCE_ORDER = CONFIDENCE_LEVELS
 
 
 @dataclass(frozen=True)
@@ -187,8 +193,8 @@ class FireDetectionService:
         offset: int = 0,
         acquired_after: datetime | None = None,
         acquired_before: datetime | None = None,
-    ) -> list[DetectionDistance]:
-        """Return the detections near the fields of one of the caller's farms."""
+    ) -> tuple[list[DetectionDistance], int]:
+        """Return one page of detections near a farm's fields and the total count."""
         from app.db.repositories.farms import FarmRepository
 
         # The ownership check comes first: a farm that belongs to somebody
@@ -205,7 +211,7 @@ class FireDetectionService:
                 self._detections.list_near_field(
                     field_id=farm_field.id,
                     radius_m=radius_m,
-                    limit=limit,
+                    limit=limit + offset,
                     offset=0,
                     acquired_after=acquired_after,
                     acquired_before=acquired_before,
@@ -219,7 +225,13 @@ class FireDetectionService:
             if current is None or item.distance_m < current.distance_m:
                 closest[item.detection.id] = item
         ordered = sorted(closest.values(), key=lambda item: item.distance_m)
-        return ordered[offset : offset + limit]
+        total = self._detections.count_near_fields(
+            farm_id=farm_id,
+            radius_m=radius_m,
+            acquired_after=acquired_after,
+            acquired_before=acquired_before,
+        )
+        return ordered[offset : offset + limit], total
 
 
 class FireAlertService:
@@ -340,6 +352,11 @@ class FireAlertService:
                 updated += 1
 
             linked = {link.detection_id: link for link in self._alerts.list_evidence(alert.id)}
+            if linked:
+                # Drop evidence that no longer triggers this alert window.
+                self._alerts.remove_evidence_except(
+                    alert.id, [item.detection.id for item in items]
+                )
             for rank, item in enumerate(items, start=1):
                 existing = linked.get(item.detection.id)
                 if existing is None:
@@ -437,7 +454,7 @@ class FirmsIngestionService:
         end_date: date,
         product: str,
         radius_km: float = 25.0,
-    ) -> IngestionJob:
+    ) -> RequestedJob:
         """Record an idempotent FIRMS ingestion job for one field."""
         from ingestion.providers.firms_products import FIRMS_PRODUCTS
 
@@ -468,7 +485,7 @@ class FirmsIngestionService:
         )
         existing = self._jobs.get_job_by_idempotency_key(idempotency_key)
         if existing is not None:
-            return existing
+            return RequestedJob(job=existing, created=False)
 
         job = IngestionJob(
             provider=FIRMS_PROVIDER,
@@ -487,7 +504,16 @@ class FirmsIngestionService:
             max_attempts=3,
         )
         self._jobs.add_job(job)
-        self._session.commit()
+        try:
+            self._session.commit()
+        except IntegrityError:
+            # A concurrent identical request may have won the unique-key race;
+            # return its job instead of failing this caller.
+            self._session.rollback()
+            existing = self._jobs.get_job_by_idempotency_key(idempotency_key)
+            if existing is not None:
+                return RequestedJob(job=existing, created=False)
+            raise
         self._session.refresh(job)
         logger.info(
             "firms.ingestion.requested",
@@ -498,7 +524,7 @@ class FirmsIngestionService:
             end=end_date.isoformat(),
             radius_km=radius_km,
         )
-        return job
+        return RequestedJob(job=job, created=True)
 
     # --- storage -------------------------------------------------------------
 
@@ -533,9 +559,17 @@ class FirmsIngestionService:
             quality_flags = dict(detection.quality_flags)
             if detection.confidence_raw:
                 quality_flags.setdefault("confidence_raw", detection.confidence_raw)
+            missing_fields: list[str] = []
             if detection.brightness is None:
+                missing_fields.append("brightness")
+            if detection.frp is None:
+                missing_fields.append("frp")
+            if not detection.confidence_raw:
+                missing_fields.append("confidence_raw")
+            if missing_fields:
                 missing += 1
                 quality_flags.setdefault("missing_data_reason", "provider_empty_value")
+                quality_flags.setdefault("missing_fields", missing_fields)
             rows.append(
                 FireDetection(
                     dataset_id=dataset.id,
@@ -591,6 +625,14 @@ class FirmsIngestionService:
                 latest_observed_at=latest,
                 latest_ingested_at=now,
                 status="fresh",
+            )
+        if missing:
+            self._coverage.record_quality(
+                dataset_id=dataset.id,
+                variable="fire_detection",
+                quality_flag="missing_data",
+                count=missing,
+                details={"reason": "provider_empty_value"},
             )
 
         job.status = "succeeded"

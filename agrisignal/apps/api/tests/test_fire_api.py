@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -18,6 +20,8 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import get_current_user, get_db
 from app.db.models.user import User
+from app.db.repositories.fires import DetectionDistance
+from app.services.fires import FireDetectionService
 
 UUID_STRING = "00000000-0000-0000-0000-0000000000f1"
 OTHER_UUID_STRING = "00000000-0000-0000-0000-0000000000f2"
@@ -195,3 +199,56 @@ def test_pagination_parameters_are_validated(fires_client: TestClient) -> None:
     """A negative limit or offset is a client error."""
     assert fires_client.get("/api/v1/fires?limit=0").status_code == 422
     assert fires_client.get("/api/v1/fires?offset=-1").status_code == 422
+
+
+def _detection_row() -> SimpleNamespace:
+    moment = datetime(2026, 11, 1, 13, 45, tzinfo=UTC)
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        dataset_id=uuid.uuid4(),
+        provider="NASA_FIRMS",
+        product_code="MODIS_SP",
+        satellite="AQUA_MA_MODIS",
+        instrument="MODIS",
+        collection="MODIS_SP",
+        latitude=20.05,
+        longitude=78.05,
+        acquired_at=moment,
+        ingested_at=moment,
+        confidence="nominal",
+        confidence_raw="nominal",
+        brightness=320.4,
+        brightness_uncertainty=5.0,
+        frp=12.5,
+        version=None,
+        day_night="D",
+        source_id="source-id",
+        units={"frp": "MW"},
+        quality_flags={},
+    )
+
+
+def test_farm_nearby_detections_report_total_and_page(
+    fires_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The farm nearby route reports the true total instead of the page length."""
+    captured: dict[str, Any] = {}
+    row = DetectionDistance(detection=_detection_row(), distance_m=1200.0, inside_field=False)
+
+    def fake_list_near_farm(self: object, **kwargs: Any) -> tuple[list[DetectionDistance], int]:
+        captured.update(kwargs)
+        return [row], 5
+
+    monkeypatch.setattr(FireDetectionService, "list_near_farm", fake_list_near_farm)
+
+    response = fires_client.get(f"/api/v1/farms/{UUID_STRING}/fires?limit=1&offset=2")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 5
+    assert len(body["items"]) == 1
+    assert body["items"][0]["distance_m"] == 1200.0
+    assert captured["limit"] == 1
+    assert captured["offset"] == 2
+    assert captured["radius_m"] == 25_000.0

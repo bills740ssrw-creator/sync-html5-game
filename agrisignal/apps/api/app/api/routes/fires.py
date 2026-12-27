@@ -133,15 +133,15 @@ def list_farm_nearby_detections(
 ) -> PageResponse[NearbyDetectionResponse]:
     """Return the detections near the fields of one of the caller's farms."""
     limit, offset = pagination
-    nearby = FireDetectionService(session).list_near_farm(
+    nearby, total = FireDetectionService(session).list_near_farm(
         farm_id=farm_id,
         owner_id=current_user.id,
         radius_m=radius_km * 1000.0,
-        limit=limit + offset,
+        limit=limit,
+        offset=offset,
         acquired_after=_utc(start),
         acquired_before=_utc(end),
     )
-    page = nearby[offset : offset + limit]
     return PageResponse[NearbyDetectionResponse](
         items=[
             NearbyDetectionResponse(
@@ -150,9 +150,9 @@ def list_farm_nearby_detections(
                 distance_km=item.distance_m / 1000.0,
                 inside_field=item.inside_field,
             )
-            for item in page
+            for item in nearby
         ],
-        total=len(nearby),
+        total=total,
         limit=limit,
         offset=offset,
     )

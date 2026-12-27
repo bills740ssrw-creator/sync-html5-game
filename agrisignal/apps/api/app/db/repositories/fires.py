@@ -21,18 +21,27 @@ from datetime import datetime
 from typing import Any, TypeVar
 
 from geoalchemy2 import Geography
-from sqlalchemy import case, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.models.farm import Field
-from app.db.models.fire import FireAlert, FireAlertDetection, FireDetection
+from app.db.models.fire import CONFIDENCE_LEVELS, FireAlert, FireAlertDetection, FireDetection
 
 #: Metres per degree used to turn a bounding box into a search window.
 METRES_PER_DEGREE_LATITUDE = 111_320.0
 
 _SelectT = TypeVar("_SelectT", bound=Select[Any])
+
+
+def confidence_levels_at_or_above(min_confidence: str) -> tuple[str, ...]:
+    """Return the confidence levels that satisfy a minimum-confidence filter."""
+    try:
+        index = CONFIDENCE_LEVELS.index(min_confidence)
+    except ValueError:
+        return ()
+    return CONFIDENCE_LEVELS[index:]
 
 
 @dataclass(frozen=True)
@@ -164,7 +173,9 @@ class FireDetectionRepository:
             )
         )
         if min_confidence is not None:
-            statement = statement.where(FireDetection.confidence == min_confidence)
+            statement = statement.where(
+                FireDetection.confidence.in_(confidence_levels_at_or_above(min_confidence))
+            )
         if acquired_after is not None:
             statement = statement.where(FireDetection.acquired_at >= acquired_after)
         if acquired_before is not None:
@@ -184,6 +195,31 @@ class FireDetectionRepository:
             )
             for row in rows
         ]
+
+    def count_near_fields(
+        self,
+        *,
+        farm_id: uuid.UUID,
+        radius_m: float,
+        acquired_after: datetime | None = None,
+        acquired_before: datetime | None = None,
+    ) -> int:
+        """Return the number of distinct detections near any field of a farm."""
+        statement = (
+            select(func.count(func.distinct(FireDetection.id)))
+            .select_from(FireDetection)
+            .join(Field, Field.farm_id == farm_id)
+            .where(
+                func.ST_DWithin(
+                    _field_boundary_geography(), FireDetection.location_geog, radius_m
+                )
+            )
+        )
+        if acquired_after is not None:
+            statement = statement.where(FireDetection.acquired_at >= acquired_after)
+        if acquired_before is not None:
+            statement = statement.where(FireDetection.acquired_at <= acquired_before)
+        return int(self._session.execute(statement).scalar_one())
 
     def list_inside_field(
         self,
@@ -229,7 +265,9 @@ class FireDetectionRepository:
         if product_code is not None:
             statement = statement.where(FireDetection.product_code == product_code)
         if min_confidence is not None:
-            statement = statement.where(FireDetection.confidence == min_confidence)
+            statement = statement.where(
+                FireDetection.confidence.in_(confidence_levels_at_or_above(min_confidence))
+            )
         if acquired_after is not None:
             statement = statement.where(FireDetection.acquired_at >= acquired_after)
         if acquired_before is not None:
@@ -266,6 +304,17 @@ class FireAlertRepository:
         """Return every detection that is already linked to `alert_id`."""
         statement = select(FireAlertDetection).where(FireAlertDetection.alert_id == alert_id)
         return list(self._session.execute(statement).scalars())
+
+    def remove_evidence_except(
+        self, alert_id: uuid.UUID, detection_ids: Sequence[uuid.UUID]
+    ) -> None:
+        """Delete the evidence links of `alert_id` outside `detection_ids`."""
+        statement = delete(FireAlertDetection).where(FireAlertDetection.alert_id == alert_id)
+        if detection_ids:
+            statement = statement.where(
+                FireAlertDetection.detection_id.not_in(list(detection_ids))
+            )
+        self._session.execute(statement)
 
     def list_for_owner(
         self,

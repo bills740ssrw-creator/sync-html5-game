@@ -33,7 +33,7 @@ GET https://firms.modaps.eosdis.nasa.gov/api/area/csv/
 
 - `MAP_KEY`: free key from the
   [FIRMS MAP_KEY page](https://firms.modaps.eosdis.nasa.gov/api/map_key/),
-  read only from `AGRISIGNAL_FIRMS_MAP_KEY`. It is never hard-coded, returned by
+  read only from `AGROSAT_FIRMS_MAP_KEY`. It is never hard-coded, returned by
   the API or written to provenance. Because the key is in the URL path, request
   URLs, cache keys, logs and errors replace it with `***`.
 - `SOURCE`: one of the products in §2. Unknown products are rejected before an
@@ -73,7 +73,7 @@ Confidence remains product-specific. Live responses show numeric 0–100 values
 for both MODIS SP and NRT; these remain uncategorised rather than being
 silently recategorised as VIIRS confidence. VIIRS SP and NRT use `l` / `n` /
 `h`, normalised to `low` / `nominal` / `high`. Landsat NRT uses `L` / `M` /
-`H`; its medium category maps to AgriSignal's `nominal` vocabulary. The raw
+`H`; its medium category maps to AgroSat's `nominal` vocabulary. The raw
 value is always kept in `confidence_raw`.
 
 The CSV parser is header-driven. It accepts separate `acq_date` + `acq_time`
@@ -118,7 +118,7 @@ the actual field polygon makes an interior detection's distance exactly zero;
 otherwise distance is measured to the field boundary. A coordinate is never
 interpreted as a fire boundary.
 
-The area service does not publish a stable row id. AgriSignal therefore uses a
+The area service does not publish a stable row id. AgroSat therefore uses a
 documented deterministic key:
 
 ```text
@@ -133,7 +133,12 @@ used only for identity; stored coordinates retain their parsed values.
 ## 5. Ingestion and alerts
 
 `POST /api/v1/ingestion/firms` creates an idempotent `firms_area` job and
-enqueues `ingest_firms_area`. The Huey task retries transient failures three
+enqueues `ingest_firms_area` only when a new job was created; a duplicate
+request returns the existing job without repeating provider calls. A detection
+missing brightness, FRP or provider confidence is stored with
+`quality_flags.missing_fields`, makes the coverage window `gappy` and increments
+the dataset's `missing_data` quality counter. The Huey
+task retries transient failures three
 times with exponential backoff and a timeout; credential, configuration and
 response failures are recorded without useless retries. Every attempt and
 failure is persisted. FIRMS uses independent configuration, cache, task and
@@ -148,10 +153,11 @@ NASA POWER. The worker runs without Docker:
 
 Alerts are preliminary **fire-proximity** alerts, one per field, UTC acquisition
 day and threshold. Defaults are 25 km and a 48-hour maximum detection age;
-`AGRISIGNAL_FIRMS_ALERT_DISTANCE_KM` and
-`AGRISIGNAL_FIRMS_ALERT_MAX_AGE_HOURS` configure them. Stale and implausibly
+`AGROSAT_FIRMS_ALERT_DISTANCE_KM` and
+`AGROSAT_FIRMS_ALERT_MAX_AGE_HOURS` configure them. Stale and implausibly
 future detections do not create alerts. Re-evaluation updates the same alert
-and its evidence links instead of duplicating it. Evidence states proximity,
+and its evidence links instead of duplicating it, and removes links to
+detections that no longer trigger the window. Evidence states proximity,
 not a verified field fire, and includes the triggering observations,
 distances, confidence and age.
 
@@ -164,7 +170,7 @@ error envelopes.
 | --- | --- |
 | `POST /ingestion/firms` | Accept `field_id`, `start_date`, `end_date`, optional `product` and `radius_km`; return `202` and the job |
 | `GET /ingestion/jobs/{job_id}` | Owner-scoped job and attempt status |
-| `GET /fires` | Paginated detections; optional bounded bbox, product, minimum categorical confidence and time filters |
+| `GET /fires` | Paginated detections; optional bounded bbox, product, minimum categorical confidence (matches that level and stronger) and time filters |
 | `GET /fires/{detection_id}` | Detection detail including redacted provenance |
 | `GET /farms/{farm_id}/fires` | Detections near the caller's farm fields, with metre/kilometre distances and `inside_field`; radius at most 500 km |
 | `GET /fire-alerts` | Paginated alerts for the caller's farms |
@@ -188,17 +194,17 @@ Request a **free MAP_KEY** at
 registered email address. No payment, no account, no approval wait — the
 published quota is 5,000 transactions per key per 10 minutes.
 
-### 7.2 Provide it to AgriSignal
+### 7.2 Provide it to AgroSat
 
 The key is read from the environment (or the repository `.env`, which is
 git-ignored). It is never committed, printed or stored:
 
 ```powershell
 # for this shell only
-$env:AGRISIGNAL_FIRMS_MAP_KEY = "<your free MAP_KEY>"
+$env:AGROSAT_FIRMS_MAP_KEY = "<your free MAP_KEY>"
 
 # or persist it in the repository .env file
-AGRISIGNAL_FIRMS_MAP_KEY=<your free MAP_KEY>
+AGROSAT_FIRMS_MAP_KEY=<your free MAP_KEY>
 ```
 
 ### 7.3 Run the live check
@@ -222,7 +228,7 @@ Useful options: `--product` (default `MODIS_SP`), `--days-ago` (default `3`),
 ### 7.4 Run it as a live test
 
 ```powershell
-$env:AGRISIGNAL_RUN_LIVE_TESTS = "1"
+$env:AGROSAT_RUN_LIVE_TESTS = "1"
 .\.venv\Scripts\python.exe -m pytest workers\ingestion\tests\test_firms_live.py -q -m live
 ```
 
@@ -256,10 +262,10 @@ services before drawing that conclusion.
 Copy `.env.example` to `.env` and set only the values needed:
 
 ```dotenv
-AGRISIGNAL_FIRMS_MAP_KEY=
-AGRISIGNAL_FIRMS_DEFAULT_PRODUCT=VIIRS_SNPP_NRT
-AGRISIGNAL_FIRMS_ALERT_DISTANCE_KM=25
-AGRISIGNAL_FIRMS_ALERT_MAX_AGE_HOURS=48
+AGROSAT_FIRMS_MAP_KEY=
+AGROSAT_FIRMS_DEFAULT_PRODUCT=VIIRS_SNPP_NRT
+AGROSAT_FIRMS_ALERT_DISTANCE_KM=25
+AGROSAT_FIRMS_ALERT_MAX_AGE_HOURS=48
 ```
 
 Run the deterministic suite (no network and no database required for unit
@@ -273,7 +279,7 @@ tests):
 Run real PostgreSQL/PostGIS integration tests after migrations:
 
 ```powershell
-$env:AGRISIGNAL_DATABASE_URL = "postgresql+psycopg://agrisignal:agrisignal@localhost:5432/agrisignal"
+$env:AGROSAT_DATABASE_URL = "postgresql+psycopg://agrosat:agrosat@localhost:5432/agrosat"
 .\.venv\Scripts\alembic.exe -c apps\api\alembic.ini upgrade head
 .\.venv\Scripts\python.exe -m pytest tests\integration\test_fires_integration.py -q
 ```
@@ -286,8 +292,8 @@ Run the separately marked live provider test only with an explicitly supplied
 key:
 
 ```powershell
-$env:AGRISIGNAL_FIRMS_MAP_KEY = "<your free MAP_KEY>"
-$env:AGRISIGNAL_RUN_LIVE_TESTS = "1"
+$env:AGROSAT_FIRMS_MAP_KEY = "<your free MAP_KEY>"
+$env:AGROSAT_RUN_LIVE_TESTS = "1"
 .\.venv\Scripts\python.exe -m pytest workers\ingestion\tests\test_firms_live.py -q -m live
 ```
 
@@ -300,7 +306,7 @@ successful data test.
 - Live verification sampled the products and dates listed above; it does not
   establish continuous coverage for every product, date or location.
 - The area CSV service has no stable row identifier; the deterministic key is
-  AgriSignal's documented surrogate, not an official NASA detection id.
+  AgroSat's documented surrogate, not an official NASA detection id.
 - A detection response does not prove complete observation coverage. Consult
   FIRMS data-availability and missing-data services before interpreting an
   empty result as “no fire”; those auxiliary services are not yet ingested.
