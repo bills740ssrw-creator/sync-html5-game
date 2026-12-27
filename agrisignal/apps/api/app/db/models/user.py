@@ -17,7 +17,7 @@ from app.db.models.mixins import TimestampMixin
 
 
 class User(Base, TimestampMixin):
-    """A registered AgriSignal user."""
+    """A registered AgroSat user."""
 
     __tablename__ = "users"
 

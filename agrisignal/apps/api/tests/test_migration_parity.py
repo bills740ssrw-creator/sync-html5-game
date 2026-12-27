@@ -37,7 +37,7 @@ def migration_sql() -> str:
     # test does not depend on the working directory.
     config.set_main_option("script_location", str(ALEMBIC_INI.parent / "migrations"))
     config.set_main_option(
-        "sqlalchemy.url", "postgresql+psycopg://agrisignal:agrisignal@localhost:5432/agrisignal"
+        "sqlalchemy.url", "postgresql+psycopg://agrosat:agrosat@localhost:5432/agrosat"
     )
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):

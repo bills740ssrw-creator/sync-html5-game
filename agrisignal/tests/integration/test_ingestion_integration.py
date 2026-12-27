@@ -7,7 +7,7 @@ duplicate observations.
 
 Run it with:
 
-    $env:AGRISIGNAL_DATABASE_URL = "postgresql+psycopg://agrisignal:agrisignal@localhost:5432/agrisignal"
+    $env:AGROSAT_DATABASE_URL = "postgresql+psycopg://agrosat:agrosat@localhost:5432/agrosat"
     .\.venv\Scripts\alembic.exe -c apps\api\alembic.ini upgrade head
     .\.venv\Scripts\python.exe -m pytest tests\integration -q
 """
@@ -133,14 +133,14 @@ def test_task_stores_observations_and_is_idempotent(
 
     with Session(engine) as session:
         user_id, field_id = _seed(session)
-        job = IngestionService(session).request_power_ingestion(
+        requested = IngestionService(session).request_power_ingestion(
             user_id=user_id,
             field_id=field_id,
             start_date=date(2024, 1, 1),
             end_date=date(2024, 1, 2),
             parameters=("T2M",),
         )
-        job_id = job.id
+        job_id = requested.job.id
 
     provider = _StubProvider()
     monkeypatch.setattr(tasks, "build_power_provider", lambda *args, **kwargs: provider)

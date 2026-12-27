@@ -33,7 +33,7 @@ def get_engine() -> Engine:
             settings = get_settings()
             if not settings.database_url:
                 raise RuntimeError(
-                    "AGRISIGNAL_DATABASE_URL is not configured. "
+                    "AGROSAT_DATABASE_URL is not configured. "
                     "Copy .env.example to .env and set it (see docs/ARCHITECTURE.md)."
                 )
             _engine = create_engine(

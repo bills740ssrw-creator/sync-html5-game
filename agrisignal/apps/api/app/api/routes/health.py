@@ -46,7 +46,7 @@ def _check_database() -> ReadinessComponent:
     if not settings.database_url:
         return ReadinessComponent(
             status="not_configured",
-            detail="AGRISIGNAL_DATABASE_URL is not set (see .env.example)",
+            detail="AGROSAT_DATABASE_URL is not set (see .env.example)",
         )
     try:
         from app.core.db import get_engine

@@ -8,7 +8,7 @@
 
 ## Context
 
-AgriSignal must represent global observations that differ in:
+AgroSat must represent global observations that differ in:
 
 - **spatial resolution** (10 m Sentinel-2 … ~31 km ERA5),
 - **units** (mm, °C, m³/m³, dimensionless indices, W/m²),
@@ -90,7 +90,7 @@ detectable.
 | `observed_at` | timestamptz | **acquisition time** — when the phenomenon was observed |
 | `source_timestamp` | timestamptz NULL | provider's own timestamp (may differ) |
 | `published_at` | timestamptz NULL | when the provider published it |
-| `ingested_at` | timestamptz | when AgriSignal stored it |
+| `ingested_at` | timestamptz | when AgroSat stored it |
 | `processing_level` | text | e.g. `L2A`, `L4`, `reanalysis`, `forecast` |
 | `is_forecast` | bool | observed vs. forecast — never conflate |
 | `resolution_x_m` / `resolution_y_m` | double NULL | observation-level resolution (may differ from dataset nominal) |
@@ -171,7 +171,7 @@ original is never lost.
   licence, attribution) and optionally to `raster_assets` (object URI,
   checksum, footprint).
 - `provider_product_id` preserves the provider's own identifier so any value
-  can be traced back to the source without AgriSignal's internal ids.
+  can be traced back to the source without AgroSat's internal ids.
 - `source_timestamp`, `published_at`, `ingested_at` and `observed_at` are
   stored separately — conflating them is how "yesterday's data" becomes
   "today's observation" in a product that issues warnings.

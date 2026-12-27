@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // traced into the build output.
   outputFileTracingRoot: repoRoot,
   // The typed API client lives in the pnpm workspace as TypeScript source.
-  transpilePackages: ["@agrisignal/api-client"],
+  transpilePackages: ["@agrosat/api-client"],
   // `output: "standalone"` is intentionally NOT set: its file tracing creates
   // node_modules symlinks, which requires Windows Developer Mode / admin
   // rights and fails local Windows builds with EPERM. Inside Linux-based

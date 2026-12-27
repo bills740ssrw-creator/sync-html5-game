@@ -14,7 +14,7 @@ export default function Home() {
         The sky over your fields, written down.
       </h1>
       <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-        AgriSignal keeps a farm ledger fed by NASA&apos;s open satellites: daily weather from
+        AgroSat keeps a farm ledger fed by NASA&apos;s open satellites: daily weather from
         POWER, fire pixels from FIRMS — with the provenance of every number attached.
       </p>
 

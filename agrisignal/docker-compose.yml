@@ -1,20 +1,20 @@
-name: agrisignal
+name: agrosat
 
 services:
   db:
     image: postgis/postgis:16-3.4
-    container_name: agrisignal-db
+    container_name: agrosat-db
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-agrisignal}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agrisignal}
-      POSTGRES_DB: ${POSTGRES_DB:-agrisignal}
+      POSTGRES_USER: ${POSTGRES_USER:-agrosat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agrosat}
+      POSTGRES_DB: ${POSTGRES_DB:-agrosat}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infrastructure/database/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agrisignal} -d ${POSTGRES_DB:-agrisignal}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agrosat} -d ${POSTGRES_DB:-agrosat}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,13 +23,13 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/api.Dockerfile
-    container_name: agrisignal-api
+    container_name: agrosat-api
     environment:
-      AGRISIGNAL_ENV: production
-      AGRISIGNAL_DEBUG: "false"
-      AGRISIGNAL_LOG_LEVEL: INFO
-      AGRISIGNAL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-agrisignal}:${POSTGRES_PASSWORD:-agrisignal}@db:5432/${POSTGRES_DB:-agrisignal}
-      AGRISIGNAL_CORS_ORIGINS: '["http://localhost:3000"]'
+      AGROSAT_ENV: production
+      AGROSAT_DEBUG: "false"
+      AGROSAT_LOG_LEVEL: INFO
+      AGROSAT_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-agrosat}:${POSTGRES_PASSWORD:-agrosat}@db:5432/${POSTGRES_DB:-agrosat}
+      AGROSAT_CORS_ORIGINS: '["http://localhost:3000"]'
     ports:
       - "8000:8000"
     depends_on:
@@ -45,7 +45,7 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
-    container_name: agrisignal-web
+    container_name: agrosat-web
     environment:
       HOSTNAME: 0.0.0.0
     ports:

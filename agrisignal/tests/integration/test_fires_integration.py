@@ -11,7 +11,7 @@ the detections of one test never leak into the next one.
 
 Run it with:
 
-    $env:AGRISIGNAL_DATABASE_URL = "postgresql+psycopg://agrisignal:agrisignal@localhost:5432/agrisignal"
+    $env:AGROSAT_DATABASE_URL = "postgresql+psycopg://agrosat:agrosat@localhost:5432/agrosat"
     .\.venv\Scripts\alembic.exe -c apps\api\alembic.ini upgrade head
     .\.venv\Scripts\python.exe -m pytest tests\integration -q
 """
@@ -190,7 +190,7 @@ def _request_job(
     field_id: uuid.UUID,
 ) -> uuid.UUID:
     """Record a FIRMS ingestion job for one field."""
-    job = FirmsIngestionService(session).request_ingestion(
+    requested = FirmsIngestionService(session).request_ingestion(
         user_id=user_id,
         field_id=field_id,
         start_date=date(2026, 11, 1),
@@ -198,7 +198,7 @@ def _request_job(
         product="MODIS_SP",
         radius_km=25.0,
     )
-    return job.id
+    return requested.job.id
 
 
 def _run_task(

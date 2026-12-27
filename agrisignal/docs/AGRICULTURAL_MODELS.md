@@ -1,6 +1,6 @@
 # Agricultural Models
 
-Scientific direction for AgriSignal's modelling milestones. **Milestone 2
+Scientific direction for AgroSat's modelling milestones. **Milestone 2
 still contains no models** — it delivers the data foundation (including NASA
 POWER observations) that the models will consume. This document defines what
 may be implemented, from where, and how it gets validated.

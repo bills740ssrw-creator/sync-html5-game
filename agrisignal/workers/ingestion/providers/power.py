@@ -151,7 +151,7 @@ class PowerProvider(BaseProvider):
         *,
         base_url: str = BASE_URL,
         community: str = AG_COMMUNITY,
-        user: str = "AgriSignal",
+        user: str = "AgroSat",
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)

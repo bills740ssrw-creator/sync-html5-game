@@ -299,7 +299,7 @@ def validate_parameters(codes: tuple[str, ...], resolution: str) -> None:
             )
 
 
-#: Canonical unit vocabulary used by AgriSignal. The native provider unit is
+#: Canonical unit vocabulary used by AgroSat. The native provider unit is
 #: always preserved in the observation provenance.
 UNIT_NORMALISATION: Mapping[str, str] = MappingProxyType(
     {
@@ -319,7 +319,7 @@ UNIT_NORMALISATION: Mapping[str, str] = MappingProxyType(
 
 
 def normalise_unit(native_unit: str | None) -> str | None:
-    """Map a provider unit onto the AgriSignal unit vocabulary."""
+    """Map a provider unit onto the AgroSat unit vocabulary."""
     if native_unit is None:
         return None
     cleaned = native_unit.strip()

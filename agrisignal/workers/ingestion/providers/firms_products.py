@@ -274,7 +274,7 @@ def normalise_confidence(value: str | None, product: FirmsProduct) -> str | None
 
     Live area responses use numeric percentages for MODIS SP/NRT, the single
     letters ``l`` / ``n`` / ``h`` for VIIRS SP/NRT, and ``L`` / ``M`` / ``H``
-    for Landsat NRT. Landsat's medium category maps to AgriSignal's ``nominal``
+    for Landsat NRT. Landsat's medium category maps to AgroSat's ``nominal``
     vocabulary. The raw provider value is always preserved separately. A
     percentage is not silently converted into a category. Word values remain
     accepted for compatibility with previously supported payload shapes.

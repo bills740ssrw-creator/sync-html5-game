@@ -1,12 +1,12 @@
 {
-  "name": "agrisignal-monorepo",
+  "name": "agrosat-monorepo",
   "private": true,
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "dev:web": "pnpm --filter @agrisignal/web dev",
-    "build:web": "pnpm --filter @agrisignal/web build",
-    "start:web": "pnpm --filter @agrisignal/web start",
-    "lint:web": "pnpm --filter @agrisignal/web lint",
-    "test:web": "pnpm --filter @agrisignal/web test"
+    "dev:web": "pnpm --filter @agrosat/web dev",
+    "build:web": "pnpm --filter @agrosat/web build",
+    "start:web": "pnpm --filter @agrosat/web start",
+    "lint:web": "pnpm --filter @agrosat/web lint",
+    "test:web": "pnpm --filter @agrosat/web test"
   }
 }

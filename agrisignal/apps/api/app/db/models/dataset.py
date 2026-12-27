@@ -1,6 +1,6 @@
 """Dataset registry.
 
-One row per external product AgriSignal can ingest (for example the NASA POWER
+One row per external product AgroSat can ingest (for example the NASA POWER
 agricultural daily product). The registry carries the attribution and licence
 information that must travel with every observation of that dataset, plus the
 spatial/temporal resolution used to compare it against other datasets.

@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-AgriSignal decisions are numbered and immutable once accepted; a change of
+AgroSat decisions are numbered and immutable once accepted; a change of
 mind is a *new* ADR that supersedes an old one.
 
 | ADR | Title | Status |

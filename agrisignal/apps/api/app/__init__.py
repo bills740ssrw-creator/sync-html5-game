@@ -1,1 +1,1 @@
-"""AgriSignal API application package (FastAPI, modular monolith entrypoint)."""
+"""AgroSat API application package (FastAPI, modular monolith entrypoint)."""

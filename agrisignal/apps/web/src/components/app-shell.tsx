@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="border-b border-border md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <Link href="/dashboard" className="font-display text-lg">
-            AgriSignal
+            AgroSat
           </Link>
           {user && (
             <Button variant="ghost" size="sm" onClick={handleSignOut}>
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-border px-4 py-6 md:flex">
         <div>
           <Link href="/dashboard" className="block px-3">
-            <span className="font-display text-xl tracking-tight">AgriSignal</span>
+            <span className="font-display text-xl tracking-tight">AgroSat</span>
             <ContourLines className="mt-2 h-8 w-32 text-primary/35 [&_path]:stroke-current [&_path]:stroke-[1.5]" />
           </Link>
           <nav aria-label="Primary" className="mt-8 flex flex-col gap-1">

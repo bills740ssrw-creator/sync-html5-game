@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ApiError } from "@agrisignal/api-client";
+import { ApiError } from "@agrosat/api-client";
 
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";

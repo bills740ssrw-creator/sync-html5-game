@@ -94,7 +94,7 @@ class FirmsIngestionRequest(BaseModel):
         default=None,
         description=(
             "FIRMS product code, e.g. MODIS_SP or VIIRS_SNPP_NRT. "
-            "Defaults to AGRISIGNAL_FIRMS_DEFAULT_PRODUCT."
+            "Defaults to AGROSAT_FIRMS_DEFAULT_PRODUCT."
         ),
         max_length=64,
     )

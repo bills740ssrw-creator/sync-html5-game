@@ -5,7 +5,7 @@ default `pytest` run works on a fresh clone without infrastructure.
 
 Run them with:
 
-    $env:AGRISIGNAL_DATABASE_URL = "postgresql+psycopg://agrisignal:agrisignal@localhost:5432/agrisignal"
+    $env:AGROSAT_DATABASE_URL = "postgresql+psycopg://agrosat:agrosat@localhost:5432/agrosat"
     .\\.venv\\Scripts\alembic.exe -c apps\api\alembic.ini upgrade head
     .\\.venv\\Scripts\\python.exe -m pytest tests\\integration -q
 """

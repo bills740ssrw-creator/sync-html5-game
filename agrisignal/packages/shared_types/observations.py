@@ -44,10 +44,10 @@ class ObservationMetadata(BaseModel):
     source: SourceRef
     # UTC time the phenomenon was observed (NOT when it was processed).
     observed_at: datetime = Field(description="UTC instant the phenomenon occurred.")
-    # UTC time the record entered the AgriSignal platform.
+    # UTC time the record entered the AgroSat platform.
     ingested_at: datetime
     # Variable name -> unit symbol, e.g. {"precipitation_mm": "mm"}.
-    # Every value AgriSignal stores or displays must declare its unit.
+    # Every value AgroSat stores or displays must declare its unit.
     units: dict[str, str] = Field(min_length=1)
     quality: QualityFlag
     # Provider-native quality control value, when available (e.g. MODIS QC bits).

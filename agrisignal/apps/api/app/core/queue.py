@@ -26,7 +26,7 @@ from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
-QUEUE_NAME = "agrisignal"
+QUEUE_NAME = "agrosat"
 TABLE_PREFIX = "huey"
 
 
@@ -55,7 +55,7 @@ def get_huey() -> Huey:
     settings = get_settings()
     if not settings.database_url:
         raise RuntimeError(
-            "AGRISIGNAL_DATABASE_URL is not configured; the task queue needs "
+            "AGROSAT_DATABASE_URL is not configured; the task queue needs "
             "PostgreSQL storage (see docs/adr/0010-task-queue-huey.md)."
         )
     dsn = to_psycopg_dsn(settings.database_url)

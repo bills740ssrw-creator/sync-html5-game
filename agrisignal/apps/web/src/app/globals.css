@@ -3,7 +3,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * AgriSignal design tokens — Milestone 1 foundation.
+ * AgroSat design tokens — Milestone 1 foundation.
  *
  * Restrained green / earth-tone palette on warm neutrals, defined in OKLCH.
  * Structure follows the shadcn/ui Tailwind v4 token contract so components

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { ApiClient, ApiError, type ReadinessResponse } from "@agrisignal/api-client";
+import { ApiClient, ApiError, type ReadinessResponse } from "@agrosat/api-client";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,7 +19,7 @@ type Status =
   | { kind: "unreachable"; message: string };
 
 /**
- * Live readiness probe for the AgriSignal API.
+ * Live readiness probe for the AgroSat API.
  *
  * Shows honest state — including "unreachable" — because a foundation page
  * that fakes connectivity would violate the project's integrity rules.

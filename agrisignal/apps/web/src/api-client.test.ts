@@ -1,5 +1,5 @@
 /**
- * Tests for @agrisignal/api-client (workspace package).
+ * Tests for @agrosat/api-client (workspace package).
  *
  * The package is consumed as TypeScript source by the web app, so its tests
  * run inside the web Vitest project — no separate build or test deps needed.
@@ -7,7 +7,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { ApiClient, ApiError } from "@agrisignal/api-client";
+import { ApiClient, ApiError } from "@agrosat/api-client";
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -19,7 +19,7 @@ function jsonResponse(status: number, body: unknown): Response {
 describe("ApiClient", () => {
   it("returns parsed JSON for successful responses", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
-      jsonResponse(200, { status: "ok", app: "AgriSignal API", version: "0.1.0", time: "t" })
+      jsonResponse(200, { status: "ok", app: "AgroSat API", version: "0.1.0", time: "t" })
     );
     const client = new ApiClient({ baseUrl: "http://api.test", fetchImpl });
 

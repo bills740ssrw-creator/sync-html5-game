@@ -10,7 +10,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@agrisignal/api-client':
+      '@agrosat/api-client':
         specifier: workspace:*
         version: link:../../packages/api_client
       '@radix-ui/react-slot':

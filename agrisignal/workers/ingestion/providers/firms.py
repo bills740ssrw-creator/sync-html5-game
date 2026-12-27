@@ -239,7 +239,7 @@ class FirmsProvider(BaseProvider):
     def _require_map_key(self) -> str:
         if not self._map_key:
             raise ProviderConfigurationError(
-                "AGRISIGNAL_FIRMS_MAP_KEY is not configured; request a free MAP_KEY at "
+                "AGROSAT_FIRMS_MAP_KEY is not configured; request a free MAP_KEY at "
                 "https://firms.modaps.eosdis.nasa.gov/api/map_key/"
             )
         return self._map_key
@@ -627,11 +627,11 @@ class FirmsProvider(BaseProvider):
         if "HTTP 400" in message and "MAP_KEY" in message:
             return ProviderAuthenticationError(
                 "FIRMS rejected the MAP_KEY (HTTP 400 'Invalid MAP_KEY.'); check "
-                "AGRISIGNAL_FIRMS_MAP_KEY"
+                "AGROSAT_FIRMS_MAP_KEY"
             )
         if "HTTP 401" in message or "HTTP 403" in message:
             return ProviderAuthenticationError(
-                "FIRMS rejected the MAP_KEY; check AGRISIGNAL_FIRMS_MAP_KEY"
+                "FIRMS rejected the MAP_KEY; check AGROSAT_FIRMS_MAP_KEY"
             )
         # Replace the (possibly secret-bearing) URL with the redacted one.
         cleaned = message.replace(self._map_key or "\0", "***") if self._map_key else message

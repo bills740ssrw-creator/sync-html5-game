@@ -7,7 +7,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import type { FireDetectionResponse } from "@agrisignal/api-client";
+import type { FireDetectionResponse } from "@agrosat/api-client";
 
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";

@@ -1,4 +1,4 @@
-"""AgriSignal API entrypoint.
+"""AgroSat API entrypoint.
 
 Application factory so tests and tooling can build configured instances. All
 routes are versioned under the configured prefix (default `/api/v1`).

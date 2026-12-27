@@ -11,7 +11,7 @@ Two modes:
 
 Usage (PowerShell, from the repository root):
 
-    $env:AGRISIGNAL_FIRMS_MAP_KEY = "<your free MAP_KEY>"
+    $env:AGROSAT_FIRMS_MAP_KEY = "<your free MAP_KEY>"
     .\\.venv\\Scripts\\python.exe scripts\\firms_live_check.py
     .\\.venv\\Scripts\\python.exe scripts\\firms_live_check.py --field-id <uuid>
 
@@ -188,11 +188,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if not settings.firms_map_key:
         print(
-            "AGRISIGNAL_FIRMS_MAP_KEY is not configured.\n"
+            "AGROSAT_FIRMS_MAP_KEY is not configured.\n"
             "Request a free key at "
             "https://firms.modaps.eosdis.nasa.gov/api/map_key/ (sent by email),\n"
             "then set it for this shell:\n"
-            '    $env:AGRISIGNAL_FIRMS_MAP_KEY = "<your key>"\n'
+            '    $env:AGROSAT_FIRMS_MAP_KEY = "<your key>"\n'
             "or put it in the repository .env file."
         )
         return 2

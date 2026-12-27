@@ -19,7 +19,7 @@ def engine() -> Engine:
     """Return a connected engine, or skip when no database is available."""
     settings = get_settings()
     if not settings.database_url:
-        pytest.skip("AGRISIGNAL_DATABASE_URL is not configured")
+        pytest.skip("AGROSAT_DATABASE_URL is not configured")
     try:
         candidate = create_engine(settings.database_url)
         with candidate.connect():

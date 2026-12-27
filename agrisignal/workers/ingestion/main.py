@@ -35,7 +35,7 @@ POLL_INTERVAL_SECONDS = 0.5
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line."""
-    parser = argparse.ArgumentParser(description="AgriSignal ingestion worker")
+    parser = argparse.ArgumentParser(description="AgroSat ingestion worker")
     parser.add_argument("--once", action="store_true", help="process the queued jobs and exit")
     parser.add_argument("--check", action="store_true", help="verify the queue connection and exit")
     return parser.parse_args(argv)

@@ -5,17 +5,17 @@ import { AuthProvider } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: {
-    default: "AgriSignal",
-    template: "%s | AgriSignal",
+    default: "AgroSat",
+    template: "%s | AgroSat",
   },
   description:
     "Global agricultural intelligence and early warning: daily advisories, crop health monitoring, irrigation intelligence and extreme-weather alerts.",
-  applicationName: "AgriSignal",
+  applicationName: "AgroSat",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "AgriSignal",
+    title: "AgroSat",
   },
   icons: {
     icon: [

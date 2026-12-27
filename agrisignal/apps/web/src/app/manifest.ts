@@ -9,8 +9,8 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "AgriSignal",
-    short_name: "AgriSignal",
+    name: "AgroSat",
+    short_name: "AgroSat",
     description:
       "Global agricultural intelligence and early warning for farmers.",
     start_url: "/",

@@ -1,5 +1,5 @@
 {
-  "name": "@agrisignal/web",
+  "name": "@agrosat/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@agrisignal/api-client": "workspace:*",
+    "@agrosat/api-client": "workspace:*",
     "@radix-ui/react-slot": "^1.1.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

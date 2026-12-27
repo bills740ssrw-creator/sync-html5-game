@@ -51,7 +51,7 @@ repository's virtualenv, not assumed):
 1. The API process and each worker process are separate processes of the same
    image/runtime (modular monolith — see ADR-001).
 2. A worker process constructs one `Huey` instance with
-   `storage_class=PostgresStorage` and the shared `AGRISIGNAL_DATABASE_URL`.
+   `storage_class=PostgresStorage` and the shared `AGROSAT_DATABASE_URL`.
 3. `huey_consumer.py` runs the consumer loop (`immediate=False` for the
    consumer; `immediate=True` only in tests).
 4. On startup the worker verifies DB connectivity and logs its configuration

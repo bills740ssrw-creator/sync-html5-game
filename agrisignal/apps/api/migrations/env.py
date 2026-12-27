@@ -31,7 +31,7 @@ def _require_url() -> str:
     url = config.get_main_option("sqlalchemy.url")
     if not url:
         raise RuntimeError(
-            "AGRISIGNAL_DATABASE_URL is not configured. "
+            "AGROSAT_DATABASE_URL is not configured. "
             "Copy .env.example to .env or export the variable before running migrations."
         )
     return url

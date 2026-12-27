@@ -1,5 +1,5 @@
 /**
- * @agrisignal/api-client — typed HTTP client for the AgriSignal API.
+ * @agrosat/api-client — typed HTTP client for the AgroSat API.
  *
  * Hand-written client covering the live `/api/v1` surface: auth, farms,
  * fields, observations, datasets, fire detections, fire alerts and

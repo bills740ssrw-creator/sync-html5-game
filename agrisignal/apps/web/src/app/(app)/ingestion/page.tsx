@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 
-import type { IngestionJobDetailResponse } from "@agrisignal/api-client";
+import type { IngestionJobDetailResponse } from "@agrosat/api-client";
 
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";

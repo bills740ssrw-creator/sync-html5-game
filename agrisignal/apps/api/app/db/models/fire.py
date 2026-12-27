@@ -7,7 +7,7 @@ pixel is one to several hundred metres wide depending on the product. The
 schema therefore stores a point plus the documented measurements and never
 implies a polygon.
 
-A **fire alert** is an AgriSignal statement about *proximity*: "a detection
+A **fire alert** is an AgroSat statement about *proximity*: "a detection
 with this confidence was observed this far from this field at this time".
 It stores the evidence that produced it (the triggering detections, the
 distance, the threshold and the age of the observation) so a user can always

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import type { FireAlertResponse, FireDetectionResponse } from "@agrisignal/api-client";
+import type { FireAlertResponse, FireDetectionResponse } from "@agrosat/api-client";
 
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";

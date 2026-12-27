@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import type { FieldResponse, NearbyDetectionResponse } from "@agrisignal/api-client";
+import type { FieldResponse, NearbyDetectionResponse } from "@agrosat/api-client";
 
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";

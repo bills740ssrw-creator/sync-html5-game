@@ -2,12 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
-- **Deciders:** AgriSignal engineering
+- **Deciders:** AgroSat engineering
 - **Scope:** How satellite/meteorological rasters are stored, referenced and served.
 
 ## Context
 
-AgriSignal will ingest global raster products (Sentinel-2, Landsat, MODIS/
+AgroSat will ingest global raster products (Sentinel-2, Landsat, MODIS/
 VIIRS, SMAP, IMERG) at resolutions from 10 m to ~31 km. A single product can be
 tens of gigabytes; a global multi-year archive is far beyond what PostgreSQL
 should hold as blobs. We need:
@@ -39,7 +39,7 @@ should hold as blobs. We need:
 
 3. **Local filesystem for development and testing.**
    The same interface is implemented over a local directory
-   (`AGRISIGNAL_RASTER_STORAGE_DIR`, default `./var/raster`). Tests never
+   (`AGROSAT_RASTER_STORAGE_DIR`, default `./var/raster`). Tests never
    require a network service. This is the *same abstraction*, not a special
    case — there is no code path that assumes S3.
 

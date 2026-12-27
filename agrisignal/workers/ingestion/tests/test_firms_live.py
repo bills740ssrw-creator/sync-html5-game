@@ -2,8 +2,8 @@
 
 The test needs a **free NASA MAP_KEY**:
 
-    $env:AGRISIGNAL_FIRMS_MAP_KEY = "<your key>"
-    $env:AGRISIGNAL_RUN_LIVE_TESTS = "1"
+    $env:AGROSAT_FIRMS_MAP_KEY = "<your key>"
+    $env:AGROSAT_RUN_LIVE_TESTS = "1"
     .\\.venv\\Scripts\\python.exe -m pytest workers\\ingestion\\tests\\test_firms_live.py -q
 
 Without both environment variables the test is skipped, never failed. The key
@@ -25,15 +25,15 @@ from ingestion.providers.errors import ProviderError
 from ingestion.providers.firms import FirmsBoundingBox, FirmsProvider
 from ingestion.providers.rate_limit import RateLimiter
 
-RUN_LIVE_TESTS = os.environ.get("AGRISIGNAL_RUN_LIVE_TESTS") == "1"
-MAP_KEY = os.environ.get("AGRISIGNAL_FIRMS_MAP_KEY")
+RUN_LIVE_TESTS = os.environ.get("AGROSAT_RUN_LIVE_TESTS") == "1"
+MAP_KEY = os.environ.get("AGROSAT_FIRMS_MAP_KEY")
 
 pytestmark = [
     pytest.mark.live,
     pytest.mark.skipif(
         not RUN_LIVE_TESTS or not MAP_KEY,
         reason=(
-            "set AGRISIGNAL_RUN_LIVE_TESTS=1 and AGRISIGNAL_FIRMS_MAP_KEY to run "
+            "set AGROSAT_RUN_LIVE_TESTS=1 and AGROSAT_FIRMS_MAP_KEY to run "
             "the live FIRMS test"
         ),
     ),

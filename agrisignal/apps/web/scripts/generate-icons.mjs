@@ -1,5 +1,5 @@
 /**
- * PWA icon generator (audit M3): rasterises the AgriSignal mark to PNG.
+ * PWA icon generator (audit M3): rasterises the AgroSat mark to PNG.
  *
  * Pure Node (zlib only) so it runs on Windows without native image tooling:
  *   node scripts/generate-icons.mjs

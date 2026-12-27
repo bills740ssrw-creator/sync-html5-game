@@ -132,7 +132,7 @@ def test_missing_map_key_is_a_configuration_error(tmp_path: Path) -> None:
     """Without a MAP_KEY the adapter refuses to call the service."""
     provider = _make_provider(_csv_handler(MODIS_CSV, []), tmp_path, map_key=None)
 
-    with pytest.raises(ProviderConfigurationError, match="AGRISIGNAL_FIRMS_MAP_KEY"):
+    with pytest.raises(ProviderConfigurationError, match="AGROSAT_FIRMS_MAP_KEY"):
         provider.fetch_detections(bbox=_bbox(), product="MODIS_SP", day_range=1)
 
 

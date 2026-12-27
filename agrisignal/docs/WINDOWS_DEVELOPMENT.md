@@ -1,6 +1,6 @@
 # Windows Development
 
-Everything needed to run AgriSignal on a Windows workstation, using
+Everything needed to run AgroSat on a Windows workstation, using
 PowerShell. **No container runtime is required** — PostgreSQL and PostGIS are
 installed natively, and the Python and Node toolchains run directly on the
 machine.
@@ -8,7 +8,7 @@ machine.
 Docker is optional and is only mentioned once, at the end of this document.
 
 All commands are PowerShell and are written to be copied and pasted as-is.
-Run them from the `agrisignal` repository root unless a step says otherwise.
+Run them from the `agrosat` repository root unless a step says otherwise.
 
 ## 1. Prerequisites
 
@@ -114,11 +114,11 @@ The application never uses the `postgres` superuser. Create a dedicated role
 and database instead:
 
 ```powershell
-psql -U postgres -c "CREATE ROLE agrisignal WITH LOGIN PASSWORD 'agrisignal' CREATEDB;"
+psql -U postgres -c "CREATE ROLE agrosat WITH LOGIN PASSWORD 'agrosat' CREATEDB;"
 ```
 
 ```powershell
-psql -U postgres -c "CREATE DATABASE agrisignal OWNER agrisignal;"
+psql -U postgres -c "CREATE DATABASE agrosat OWNER agrosat;"
 ```
 
 > The password above is the **local development default** that matches
@@ -128,15 +128,15 @@ psql -U postgres -c "CREATE DATABASE agrisignal OWNER agrisignal;"
 
 The first migration runs `CREATE EXTENSION IF NOT EXISTS postgis;`. Creating an
 extension normally requires superuser rights unless the extension is marked
-*trusted* in its control file, so enable PostGIS in the `agrisignal` database
+*trusted* in its control file, so enable PostGIS in the `agrosat` database
 once as the `postgres` superuser before migrating:
 
 ```powershell
-psql -U postgres -d agrisignal -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+psql -U postgres -d agrosat -c "CREATE EXTENSION IF NOT EXISTS postgis;"
 ```
 
 With the extension already present, the `IF NOT EXISTS` clause in the
-migration is a no-op and the migration runs as the `agrisignal` role without
+migration is a no-op and the migration runs as the `agrosat` role without
 superuser rights.
 
 ## 3. Python environment
@@ -147,7 +147,7 @@ one environment and one dependency set.
 From the repository root:
 
 ```powershell
-cd C:\path\to\agrisignal
+cd C:\path\to\agrosat
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -209,7 +209,7 @@ Copy-Item .env.example .env
 
 `.env.example` is the **authoritative list** of configuration variables. The
 settings themselves are defined in `apps/api/app/core/config.py`, which reads
-every variable with the `AGRISIGNAL_` prefix from the environment, and from
+every variable with the `AGROSAT_` prefix from the environment, and from
 the `.env` file at the repository root — the root file is found from any
 working directory, so the `cd apps\api` steps below still pick it up.
 
@@ -217,33 +217,33 @@ The variables that matter for this milestone:
 
 | Variable | Purpose |
 | --- | --- |
-| `AGRISIGNAL_ENV` | `development` \| `test` \| `production` |
-| `AGRISIGNAL_DEBUG` | FastAPI debug mode |
-| `AGRISIGNAL_LOG_LEVEL` | `DEBUG` \| `INFO` \| `WARNING` \| `ERROR` \| `CRITICAL` |
-| `AGRISIGNAL_API_V1_PREFIX` | the API prefix, `/api/v1` by default |
-| `AGRISIGNAL_CORS_ORIGINS` | JSON list of allowed origins |
-| `AGRISIGNAL_DATABASE_URL` | `postgresql+psycopg://agrisignal:agrisignal@localhost:5432/agrisignal` |
-| `AGRISIGNAL_AUTH_SECRET` | signing key for the HS256 access tokens |
-| `AGRISIGNAL_AUTH_ALGORITHM` | `HS256` |
-| `AGRISIGNAL_AUTH_TOKEN_TTL_MINUTES` | token lifetime, `1440` (24 h) by default |
-| `AGRISIGNAL_POWER_BASE_URL` | `https://power.larc.nasa.gov` |
-| `AGRISIGNAL_POWER_COMMUNITY` | `AG` (agricultural community) |
-| `AGRISIGNAL_POWER_TIMEOUT_SECONDS` | HTTP timeout, `30` |
-| `AGRISIGNAL_POWER_MAX_RETRIES` | retry attempts, `3` |
-| `AGRISIGNAL_POWER_BACKOFF_BASE_SECONDS` | exponential backoff base, `1` |
-| `AGRISIGNAL_POWER_RATE_LIMIT_PER_SECOND` | client-side rate limit, `0.5` |
-| `AGRISIGNAL_POWER_CACHE_TTL_SECONDS` | response-cache lifetime, `3600` |
-| `AGRISIGNAL_POWER_CACHE_DIR` | on-disk response cache, `var/cache/power` |
-| `AGRISIGNAL_POWER_USER_AGENT` | `User-Agent` header sent to POWER |
-| `AGRISIGNAL_RASTER_STORAGE_BACKEND` | `local` \| `object` |
-| `AGRISIGNAL_RASTER_STORAGE_ROOT` | root directory of the local backend, `var/raster` |
+| `AGROSAT_ENV` | `development` \| `test` \| `production` |
+| `AGROSAT_DEBUG` | FastAPI debug mode |
+| `AGROSAT_LOG_LEVEL` | `DEBUG` \| `INFO` \| `WARNING` \| `ERROR` \| `CRITICAL` |
+| `AGROSAT_API_V1_PREFIX` | the API prefix, `/api/v1` by default |
+| `AGROSAT_CORS_ORIGINS` | JSON list of allowed origins |
+| `AGROSAT_DATABASE_URL` | `postgresql+psycopg://agrosat:agrosat@localhost:5432/agrosat` |
+| `AGROSAT_AUTH_SECRET` | signing key for the HS256 access tokens |
+| `AGROSAT_AUTH_ALGORITHM` | `HS256` |
+| `AGROSAT_AUTH_TOKEN_TTL_MINUTES` | token lifetime, `1440` (24 h) by default |
+| `AGROSAT_POWER_BASE_URL` | `https://power.larc.nasa.gov` |
+| `AGROSAT_POWER_COMMUNITY` | `AG` (agricultural community) |
+| `AGROSAT_POWER_TIMEOUT_SECONDS` | HTTP timeout, `30` |
+| `AGROSAT_POWER_MAX_RETRIES` | retry attempts, `3` |
+| `AGROSAT_POWER_BACKOFF_BASE_SECONDS` | exponential backoff base, `1` |
+| `AGROSAT_POWER_RATE_LIMIT_PER_SECOND` | client-side rate limit, `0.5` |
+| `AGROSAT_POWER_CACHE_TTL_SECONDS` | response-cache lifetime, `3600` |
+| `AGROSAT_POWER_CACHE_DIR` | on-disk response cache, `var/cache/power` |
+| `AGROSAT_POWER_USER_AGENT` | `User-Agent` header sent to POWER |
+| `AGROSAT_RASTER_STORAGE_BACKEND` | `local` \| `object` |
+| `AGROSAT_RASTER_STORAGE_ROOT` | root directory of the local backend, `var/raster` |
 | `NEXT_PUBLIC_API_BASE_URL` | build-time API base URL used by the web app |
 
 **Secrets are never committed.** `.env` is in `.gitignore`; only `.env.example`
 is tracked. Two rules are enforced by the application itself when
-`AGRISIGNAL_ENV=production`:
+`AGROSAT_ENV=production`:
 
-- `AGRISIGNAL_AUTH_SECRET` **must** be set to a strong random value. The
+- `AGROSAT_AUTH_SECRET` **must** be set to a strong random value. The
   application refuses to start while it is unset or still the development
   default `dev-insecure-change-me`. Generate one with:
 
@@ -251,10 +251,10 @@ is tracked. Two rules are enforced by the application itself when
   python -c "import secrets; print(secrets.token_urlsafe(48))"
   ```
 
-- the database password in `AGRISIGNAL_DATABASE_URL` must not be empty, the
-  development default (`agrisignal`) or equal to the user name.
+- the database password in `AGROSAT_DATABASE_URL` must not be empty, the
+  development default (`agrosat`) or equal to the user name.
 
-Outside production a missing `AGRISIGNAL_AUTH_SECRET` is replaced by an
+Outside production a missing `AGROSAT_AUTH_SECRET` is replaced by an
 ephemeral development key, so local work never needs configuration — but the
 tokens then stop validating when the process restarts.
 
@@ -268,7 +268,7 @@ cd apps\api
 cd ..\..
 ```
 
-The Alembic environment reads the URL from `AGRISIGNAL_DATABASE_URL` (it is
+The Alembic environment reads the URL from `AGROSAT_DATABASE_URL` (it is
 **not** stored in `alembic.ini`). The first migration runs
 `CREATE EXTENSION IF NOT EXISTS postgis;`, so PostGIS must be installed on the
 server before migrating.
@@ -276,7 +276,7 @@ server before migrating.
 Check the result — the schema has **20 tables** after the M2.3 fire migration:
 
 ```powershell
-psql -U agrisignal -d agrisignal -c "\dt"
+psql -U agrosat -d agrosat -c "\dt"
 ```
 
 To review the SQL without touching a database:
@@ -336,7 +336,7 @@ Useful flags:
 ```
 
 `--check` verifies the queue connection and exits — use it to confirm that
-`AGRISIGNAL_DATABASE_URL` is set and the database is reachable.
+`AGROSAT_DATABASE_URL` is set and the database is reachable.
 
 ```powershell
 .\.venv\Scripts\python.exe -m ingestion.main --once
@@ -361,7 +361,7 @@ The call returns `202 Accepted` with the job; poll
 
 ## 8. Run the frontend
 
-Run the pnpm commands **from the `agrisignal` directory** (the directory that
+Run the pnpm commands **from the `agrosat` directory** (the directory that
 contains `pnpm-workspace.yaml`). pnpm detects the workspace root by walking up
 the directory tree, so a pnpm workspace further up (for example one in the
 user's home directory) takes over the detection and the commands fail with
@@ -371,7 +371,7 @@ repository root — without it, Next.js traces files against the unrelated
 ancestor lockfile.
 
 ```powershell
-cd C:\path\to\agrisignal
+cd C:\path\to\agrosat
 pnpm install
 pnpm dev:web
 ```
@@ -380,7 +380,7 @@ pnpm dev:web
 available on <http://localhost:3000>. The equivalent explicit form is:
 
 ```powershell
-pnpm --filter @agrisignal/web dev
+pnpm --filter @agrosat/web dev
 ```
 
 Do **not** add `output: "standalone"` to `apps/web/next.config.ts` on
@@ -409,13 +409,13 @@ mypy apps/api/app workers/ingestion packages
 The frontend checks:
 
 ```powershell
-pnpm --filter @agrisignal/web lint
-pnpm --filter @agrisignal/web test
-pnpm --filter @agrisignal/web build
+pnpm --filter @agrosat/web lint
+pnpm --filter @agrosat/web test
+pnpm --filter @agrosat/web build
 ```
 
-`pnpm --filter @agrisignal/web test` runs Vitest; `pnpm --filter
-@agrisignal/web build` runs the Next.js production build.
+`pnpm --filter @agrosat/web test` runs Vitest; `pnpm --filter
+@agrosat/web build` runs the Next.js production build.
 
 ### 9.1 Database-dependent tests
 
@@ -434,7 +434,7 @@ python -m pytest -m integration
 The NASA POWER tests are opt-in and skipped by default:
 
 ```powershell
-$env:AGRISIGNAL_RUN_LIVE_TESTS = "1"
+$env:AGROSAT_RUN_LIVE_TESTS = "1"
 .\.venv\Scripts\python.exe -m pytest workers\ingestion\tests\test_power_live.py -v
 ```
 
@@ -442,7 +442,7 @@ The test skips itself when the service is unreachable. Clear the variable
 again afterwards to keep the opt-in behaviour:
 
 ```powershell
-Remove-Item Env:\AGRISIGNAL_RUN_LIVE_TESTS
+Remove-Item Env:\AGROSAT_RUN_LIVE_TESTS
 ```
 
 ## 10. Troubleshooting
@@ -474,7 +474,7 @@ $env:Path += ";C:\Program Files\PostgreSQL\16\bin"
 
 Another PostgreSQL instance (or a leftover service) holds the port. Either
 stop it, or give the new instance another port and mirror it in
-`AGRISIGNAL_DATABASE_URL`:
+`AGROSAT_DATABASE_URL`:
 
 ```powershell
 Get-NetTCPConnection -LocalPort 5432 -State Listen
@@ -492,19 +492,19 @@ psql -U postgres -c "SELECT PostGIS_Version();"
 
 ### Alembic: "url not configured"
 
-`apps/api/migrations/env.py` reads the URL from `AGRISIGNAL_DATABASE_URL`, not
+`apps/api/migrations/env.py` reads the URL from `AGROSAT_DATABASE_URL`, not
 from `alembic.ini`. Copy `.env.example` to `.env`, check the variable, and run
 Alembic from `apps/api`:
 
 ```powershell
-$env:AGRISIGNAL_DATABASE_URL
+$env:AGROSAT_DATABASE_URL
 cd apps\api
 ..\..\.venv\Scripts\alembic.exe upgrade head
 ```
 
 ### The worker exits with "queue unavailable"
 
-`AGRISIGNAL_DATABASE_URL` is missing or the database cannot be reached. The
+`AGROSAT_DATABASE_URL` is missing or the database cannot be reached. The
 Huey queue lives in the same PostgreSQL instance as the application — there is
 no separate broker to start. Verify with:
 
@@ -516,7 +516,7 @@ no separate broker to start. Verify with:
 
 The root `package.json` defines `dev:web`, not `dev`. Use `pnpm dev:web` from
 the repository root or `pnpm dev` from `apps/web`. If pnpm reports a
-workspace it does not recognise, make sure you are in the `agrisignal`
+workspace it does not recognise, make sure you are in the `agrosat`
 directory that contains `pnpm-workspace.yaml`.
 
 ### The web build fails with a symlink permission error

@@ -9,7 +9,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import type { IngestionJobResponse, ObservationResponse } from "@agrisignal/api-client";
+import type { IngestionJobResponse, ObservationResponse } from "@agrosat/api-client";
 
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";

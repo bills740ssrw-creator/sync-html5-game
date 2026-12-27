@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 
-import { ApiError, type TokenResponse, type UserResponse } from "@agrisignal/api-client";
+import { ApiError, type TokenResponse, type UserResponse } from "@agrosat/api-client";
 
 import { api, loadToken, storeToken } from "@/lib/api";
 

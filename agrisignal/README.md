@@ -1,4 +1,4 @@
-# AgriSignal
+# AgroSat
 
 Global agricultural intelligence and early-warning platform: satellite
 observations, meteorological data and agricultural models turned into
@@ -16,7 +16,7 @@ candidates, not placeholders.
 ## Repository structure
 
 ```
-agrisignal/
+agrosat/
 ├── apps/
 │   ├── api/                  # FastAPI service (modular monolith entrypoint)
 │   │   ├── app/
@@ -72,7 +72,7 @@ Prereqs: Python 3.12+, Node 20+ and pnpm 9+, PostgreSQL 14+ with PostGIS
 
 ```bash
 # 1. Configure
-cp .env.example .env               # then edit AGRISIGNAL_DATABASE_URL if needed
+cp .env.example .env               # then edit AGROSAT_DATABASE_URL if needed
 
 # 2. Backend
 uv venv .venv --python 3.12        # or: python -m venv .venv
@@ -104,7 +104,7 @@ pnpm dev:web
 
 FIRMS needs a free MAP_KEY (sent by email after signing up at
 <https://firms.modaps.eosdis.nasa.gov/api/map_key/>). Set it in `.env` as
-`AGRISIGNAL_FIRMS_MAP_KEY=...` and run:
+`AGROSAT_FIRMS_MAP_KEY=...` and run:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\firms_live_check.py

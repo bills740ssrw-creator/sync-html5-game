@@ -1,4 +1,4 @@
-"""Declarative base for all AgriSignal ORM models (SQLAlchemy 2.x style).
+"""Declarative base for all AgroSat ORM models (SQLAlchemy 2.x style).
 
 A deterministic constraint naming convention is applied so Alembic can
 autogenerate migrations and downgrade them reliably (PostgreSQL cannot drop a

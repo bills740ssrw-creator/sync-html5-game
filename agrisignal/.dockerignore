@@ -49,7 +49,7 @@ credentials*.json
 
 # --- Local data & docs not needed by image builds ---
 pgdata/
-agrisignal.egg-info/
+agrosat.egg-info/
 
 # --- Editors & OS noise ---
 .idea/

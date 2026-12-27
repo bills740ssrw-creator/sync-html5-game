@@ -8,7 +8,7 @@
 
 Axis-order mistakes are silent: swapping latitude and longitude usually still
 produces *valid* coordinates, so the bug survives review and ships wrong
-locations on a global map. AgriSignal is global, so a swap puts a farmer in
+locations on a global map. AgroSat is global, so a swap puts a farmer in
 the wrong hemisphere rather than merely a few kilometres off.
 
 Three orderings are in play:
@@ -68,7 +68,7 @@ tools. We avoid the ambiguity by never relying on implicit axis order.
 
 | Alternative | Why rejected |
 | --- | --- |
-| Store projected CRS (e.g. Web Mercator) | Distorts area/geometry globally; complicates comparisons with source datasets; Mercator is invalid near the poles, where AgriSignal must work. |
+| Store projected CRS (e.g. Web Mercator) | Distorts area/geometry globally; complicates comparisons with source datasets; Mercator is invalid near the poles, where AgroSat must work. |
 | Store lat/lon as PostGIS geometry (EPSG axis order) | Fights the ecosystem default and GeoJSON; increases the chance of silent swaps. |
 | Use integer microdegrees or encoded strings | Loses precision/readability and complicates provider comparisons. |
 | Rely on GeoJSON only | PostGIS geometry is better indexed and typed; both are needed. |

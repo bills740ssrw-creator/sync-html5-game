@@ -1,4 +1,4 @@
-"""AgriSignal shared types: geospatial primitives and observation provenance.
+"""AgroSat shared types: geospatial primitives and observation provenance.
 
 Every first-party module (API, workers, scientific code) imports domain-wide
 types from here so that provenance and coordinate conventions stay uniform.

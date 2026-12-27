@@ -1,6 +1,6 @@
 # Workers
 
-Background processing modules for the AgriSignal modular monolith. Workers run
+Background processing modules for the AgroSat modular monolith. Workers run
 in the same code base, virtual environment and image as the API — they are
 separate *processes*, not separate services (no unnecessary microservices).
 

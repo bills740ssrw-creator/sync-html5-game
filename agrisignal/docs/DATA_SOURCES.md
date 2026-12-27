@@ -1,6 +1,6 @@
 # Data Sources
 
-External data for AgriSignal. **NASA POWER and NASA FIRMS are integrated
+External data for AgroSat. **NASA POWER and NASA FIRMS are integrated
 (Milestone 2)**; every other source below is still the design contract future
 ingestion work must follow. Specifications below are the providers' *published*
 figures and must be
@@ -46,7 +46,7 @@ guaranteed).
 
 * Adapter: `workers/ingestion/providers/firms.py`; product-specific semantics:
   `workers/ingestion/providers/firms_products.py`.
-* Access needs a free `AGRISIGNAL_FIRMS_MAP_KEY`; published quota is 5,000
+* Access needs a free `AGROSAT_FIRMS_MAP_KEY`; published quota is 5,000
   transactions per key per 10 minutes. The key is redacted from provenance,
   logs, errors and cache keys.
 * Nine products are supported. Acquisition timestamps, raw confidence,

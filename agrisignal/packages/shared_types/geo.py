@@ -1,6 +1,6 @@
 """Geospatial primitives.
 
-AgriSignal is globally distributed: all coordinates are WGS84 (EPSG:4326).
+AgroSat is globally distributed: all coordinates are WGS84 (EPSG:4326).
 Latitude is degrees north in [-90, 90]; longitude is degrees east in
 [-180, 180]. Any geolocated datum must carry an explicit CRS via these types
 rather than bare floats.

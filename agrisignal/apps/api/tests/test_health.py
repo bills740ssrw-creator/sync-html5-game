@@ -8,7 +8,7 @@ def test_liveness_ok(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["app"] == "AgriSignal API"
+    assert body["app"] == "AgroSat API"
     assert body["version"]
     assert body["time"]
 

@@ -14,13 +14,13 @@ from ingestion.providers.errors import ProviderRequestError
 from ingestion.providers.power import PowerProvider
 from ingestion.providers.rate_limit import RateLimiter
 
-RUN_LIVE_TESTS = os.environ.get("AGRISIGNAL_RUN_LIVE_TESTS") == "1"
+RUN_LIVE_TESTS = os.environ.get("AGROSAT_RUN_LIVE_TESTS") == "1"
 
 pytestmark = [
     pytest.mark.live,
     pytest.mark.skipif(
         not RUN_LIVE_TESTS,
-        reason="set AGRISIGNAL_RUN_LIVE_TESTS=1 to run live provider tests",
+        reason="set AGROSAT_RUN_LIVE_TESTS=1 to run live provider tests",
     ),
 ]
 

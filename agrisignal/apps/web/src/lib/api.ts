@@ -4,9 +4,9 @@
  * The token is read from storage on every request so that a sign-in in one
  * tab is honoured everywhere, and a sign-out takes effect immediately.
  */
-import { ApiClient } from "@agrisignal/api-client";
+import { ApiClient } from "@agrosat/api-client";
 
-const TOKEN_KEY = "agrisignal.access_token";
+const TOKEN_KEY = "agrosat.access_token";
 
 export function loadToken(): string | undefined {
   if (typeof window === "undefined") return undefined;

@@ -1,6 +1,6 @@
 # AGENTS.md — Project-wide instructions for coding agents and engineers
 
-Scope: everything under `agrisignal/`. Read this file fully before writing or
+Scope: everything under `agrosat/`. Read this file fully before writing or
 modifying code here.
 
 ## 1. Before you change anything
@@ -9,8 +9,8 @@ modifying code here.
    `docs/ARCHITECTURE.md` before editing. `git log --oneline -- <path>` shows
    recent intent.
 2. **Preserve unrelated work.** The repository root also contains prior
-   material outside `agrisignal/` (a game project). Never modify or delete
-   anything outside `agrisignal/` unless the human explicitly asks.
+   material outside `agrosat/` (a game project). Never modify or delete
+   anything outside `agrosat/` unless the human explicitly asks.
 3. **Non-destructive operations only.** No force pushes, no history rewrites,
    no deleting tests or docs to make a task "pass".
 4. Do only the milestone you were asked for. The roadmap lives in
@@ -67,14 +67,14 @@ Python (3.12+):
   `UPPER_SNAKE`. Tables plural `snake_case`; columns `snake_case`.
 - Type hints everywhere; SQLAlchemy 2.0 `Mapped[...]` style; Pydantic v2 for
   boundaries.
-- Config only via `AGRISIGNAL_*` environment variables (see `.env.example`);
+- Config only via `AGROSAT_*` environment variables (see `.env.example`);
   no hardcoded keys, URLs-with-credentials or secrets — ever.
 - Formatting: ruff (line length 100). Lint: `ruff check .`.
 
 TypeScript/React:
 - Strict mode; components in `src/components`; shadcn/ui primitives in
   `src/components/ui`; colours only via design tokens in `globals.css`.
-- Client code fetches the API through `@agrisignal/api-client`.
+- Client code fetches the API through `@agrosat/api-client`.
 
 Commits: imperative, scoped to one concern, e.g. `api: add readiness probe`.
 Never commit `.env`, secrets or generated artifacts.
@@ -84,16 +84,16 @@ Never commit `.env`, secrets or generated artifacts.
 - **Every bug fix or feature ships with a test** that fails without it.
 - Python: pytest. Unit tests must run with no database; DB-dependent tests
   are marked `integration` and skip cleanly when no DB is configured.
-- Frontend: Vitest + React Testing Library (`pnpm --filter @agrisignal/web test`).
+- Frontend: Vitest + React Testing Library (`pnpm --filter @agrosat/web test`).
 - Verification before handing work back (run them, don't assume):
 
 ```bash
-# backend (from agrisignal/, venv active)
+# backend (from agrosat/, venv active)
 ruff check .
 pytest
-# frontend (from agrisignal/)
-pnpm --filter @agrisignal/web lint && pnpm --filter @agrisignal/web test
-pnpm --filter @agrisignal/web build
+# frontend (from agrosat/)
+pnpm --filter @agrosat/web lint && pnpm --filter @agrosat/web test
+pnpm --filter @agrosat/web build
 ```
 
 ## 6. Dependencies

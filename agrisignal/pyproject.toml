@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agrisignal"
+name = "agrosat"
 version = "0.1.0"
-description = "AgriSignal — global agricultural intelligence and early-warning platform (modular monolith runtime)."
+description = "AgroSat — global agricultural intelligence and early-warning platform (modular monolith runtime)."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -69,7 +69,7 @@ pythonpath = ["apps/api", "workers", "packages"]
 addopts = "-ra --strict-markers"
 markers = [
     "integration: requires a live PostgreSQL+PostGIS database (skipped otherwise)",
-    "live: performs a real request to an external provider (opt-in via AGRISIGNAL_RUN_LIVE_TESTS=1)",
+    "live: performs a real request to an external provider (opt-in via AGROSAT_RUN_LIVE_TESTS=1)",
 ]
 
 [tool.ruff]
