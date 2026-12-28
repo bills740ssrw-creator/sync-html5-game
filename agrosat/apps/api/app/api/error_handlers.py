@@ -4,8 +4,12 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import InterfaceError, OperationalError
 
 from app.core.errors import ServiceError
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 def _error_payload(
@@ -45,5 +49,31 @@ def install_error_handlers(app: FastAPI) -> None:
                 code="validation_error",
                 message="Request validation failed",
                 details={"errors": jsonable_encoder(exc.errors())},
+            ),
+        )
+
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(InterfaceError)
+    def handle_database_unavailable(
+        _request: Request,
+        exc: OperationalError | InterfaceError,
+    ) -> JSONResponse:
+        """A dead database is an outage, not a client error: answer 503.
+
+        Without this handler the driver's exception escapes as a bare
+        `500 Internal Server Error` with no envelope, which breaks the
+        contract in docs/API.md §3.
+        """
+        logger.error(
+            "database.unavailable",
+            error_type=type(exc).__name__,
+            message=str(exc.orig) if exc.orig is not None else str(exc),
+        )
+        return JSONResponse(
+            status_code=503,
+            content=_error_payload(
+                code="service_unavailable",
+                message="The database is unavailable; please try again shortly.",
+                details={},
             ),
         )
