@@ -29,6 +29,8 @@ next-env.d.ts
 # --- Databases / local artifacts ---
 *.sqlite3
 *.db
+# pytest's per-run temp directory lands in the repository root by default.
+pytest-of-*/
 # Local cache and object-storage roots (POWER response cache, raster objects)
 var/
 
