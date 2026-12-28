@@ -1,14 +1,16 @@
 """Shared FastAPI dependencies."""
 
-from collections.abc import Iterator
-from typing import Annotated
+from collections.abc import Callable, Iterator
+from typing import Annotated, Literal
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import get_session_factory
-from app.core.errors import UnauthorizedError
+from app.core.errors import RateLimitError, UnauthorizedError
+from app.core.rate_limit import default_limiter
 from app.db.models.user import User
 from app.services.auth import AuthService
 from app.services.pagination import clamp_limit, clamp_offset
@@ -62,3 +64,24 @@ def get_pagination(
 
 
 Pagination = Annotated[tuple[int, int], Depends(get_pagination)]
+
+
+def rate_limit(scope: Literal["login", "register"]) -> Callable[[Request], None]:
+    """Build a per-client fixed-window rate-limit dependency for `scope`.
+
+    The limit is read from settings on every request so tests and operators can
+    tune it without rebuilding the app; the counter itself lives in
+    `app/core/rate_limit.py`.
+    """
+
+    def _dependency(request: Request) -> None:
+        settings = get_settings()
+        if scope == "login":
+            limit = settings.auth_login_rate_limit_per_minute
+        else:
+            limit = settings.auth_register_rate_limit_per_minute
+        client = request.client.host if request.client else "unknown"
+        if not default_limiter().hit(f"{scope}:{client}", limit=limit):
+            raise RateLimitError("Too many attempts; please try again later.")
+
+    return _dependency

@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     auth_secret: str | None = None
     auth_algorithm: str = "HS256"
     auth_token_ttl_minutes: int = 60 * 24
+    # Per-client attempt windows for /auth/login and /auth/register
+    # (app/core/rate_limit.py; documented in docs/SECURITY.md).
+    auth_login_rate_limit_per_minute: int = Field(default=10, ge=1)
+    auth_register_rate_limit_per_minute: int = Field(default=5, ge=1)
 
     # --- NASA POWER provider (ADR-003 provider abstraction) ------------------
     power_base_url: str = "https://power.larc.nasa.gov"
@@ -154,6 +158,11 @@ class Settings(BaseSettings):
             raise ValueError(
                 "AGROSAT_AUTH_SECRET must be set to a strong random value when "
                 "AGROSAT_ENV=production"
+            )
+        if any(origin.strip() == "*" for origin in self.cors_origins):
+            raise ValueError(
+                "AGROSAT_CORS_ORIGINS must not contain the wildcard '*' when "
+                "AGROSAT_ENV=production; list the exact origins instead"
             )
         return self
 

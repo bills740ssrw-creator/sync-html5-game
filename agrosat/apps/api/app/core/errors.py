@@ -52,3 +52,10 @@ class ConflictError(ServiceError):
 
     status_code = 409
     code = "conflict"
+
+
+class RateLimitError(ServiceError):
+    """The caller sent too many requests in a short window."""
+
+    status_code = 429
+    code = "rate_limited"

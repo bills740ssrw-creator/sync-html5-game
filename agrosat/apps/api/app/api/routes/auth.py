@@ -1,13 +1,18 @@
 """Account registration, login and current-user endpoints."""
 
-from fastapi import APIRouter, status
+from typing import Annotated
 
-from app.api.deps import CurrentUser, DbSession
+from fastapi import APIRouter, Depends, status
+
+from app.api.deps import CurrentUser, DbSession, rate_limit
 from app.db.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
 from app.services.auth import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+RegisterRateLimit = Annotated[None, Depends(rate_limit("register"))]
+LoginRateLimit = Annotated[None, Depends(rate_limit("login"))]
 
 
 def _token_response(service: AuthService, user: User) -> TokenResponse:
@@ -21,7 +26,11 @@ def _token_response(service: AuthService, user: User) -> TokenResponse:
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=TokenResponse)
-def register(body: RegisterRequest, session: DbSession) -> TokenResponse:
+def register(
+    body: RegisterRequest,
+    session: DbSession,
+    _limit: RegisterRateLimit,
+) -> TokenResponse:
     """Create an account and issue its first access token."""
     service = AuthService(session)
     user = service.register(
@@ -34,7 +43,7 @@ def register(body: RegisterRequest, session: DbSession) -> TokenResponse:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(body: LoginRequest, session: DbSession) -> TokenResponse:
+def login(body: LoginRequest, session: DbSession, _limit: LoginRateLimit) -> TokenResponse:
     """Authenticate with an email address and password."""
     service = AuthService(session)
     user = service.authenticate(email=body.email, password=body.password)

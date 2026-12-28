@@ -129,6 +129,19 @@ def test_production_requires_an_auth_secret(monkeypatch: pytest.MonkeyPatch) -> 
         _settings()
 
 
+def test_production_rejects_wildcard_cors_origins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """docs/API.md §3 promises no CORS wildcard in production; enforce it."""
+    monkeypatch.setenv("AGROSAT_ENV", "production")
+    monkeypatch.setenv(
+        "AGROSAT_DATABASE_URL",
+        "postgresql+psycopg://agri_app:S7rong-Passw0rd@db:5432/agrosat",
+    )
+    monkeypatch.setenv("AGROSAT_AUTH_SECRET", "a-strong-random-signing-key")
+    monkeypatch.setenv("AGROSAT_CORS_ORIGINS", '["*"]')
+    with pytest.raises(ValidationError, match="CORS"):
+        _settings()
+
+
 def test_production_rejects_the_development_auth_secret(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
