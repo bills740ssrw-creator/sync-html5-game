@@ -86,7 +86,14 @@ milestones. This file is part of Definition-of-Done for auth-related work.
   current Dockerfiles are dev-grade), pinned base image tags, no `:latest`.
 - Dependency hygiene: lockfiles committed; `pnpm audit` / `pip audit` in CI
   (planned with CI milestone); new dependencies justified in AGENTS.md terms.
-- Rate limiting on auth and write endpoints when they exist.
+- Rate limiting on auth endpoints: fixed-window per-client counters on
+  `/auth/login` (10/min) and `/auth/register` (5/min), configurable via
+  `AGROSAT_AUTH_LOGIN_RATE_LIMIT_PER_MINUTE` and
+  `AGROSAT_AUTH_REGISTER_RATE_LIMIT_PER_MINUTE`; over-limit requests answer
+  `429 rate_limited`. The counter is in-process (fine behind a single
+  worker); a multi-worker or multi-instance deployment needs a shared store
+  behind `app.core.rate_limit.RateLimiter`. Write endpoints beyond auth are
+  not yet throttled.
 
 ## 7. Data protection
 

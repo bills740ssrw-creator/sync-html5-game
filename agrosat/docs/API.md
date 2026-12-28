@@ -58,8 +58,14 @@ described in §5. These conventions bind all present and future endpoints.
 - `message` — safe to display; never leaks internals, stack traces or SQL.
 - `details` — optional structured context (validation fields, etc.).
 - Status code discipline: 400 validation, 401 unauthenticated, 403
-  unauthorised, 404 unknown resource, 409 conflict, 422 schema errors, 500 with
-  generic message only.
+  unauthorised, 404 unknown resource, 409 conflict, 422 schema errors, 429
+  rate limited (`rate_limited`), 503 backend dependency down
+  (`service_unavailable`), 500 with generic message only.
+- Backend dependency outages answer `503 service_unavailable` in the same
+  envelope — a dead database never surfaces as a bare `500`.
+- `/auth/login` and `/auth/register` are rate limited per client
+  (defaults: 10 and 5 attempts/minute; `AGROSAT_AUTH_LOGIN_RATE_LIMIT_PER_MINUTE`
+  and `AGROSAT_AUTH_REGISTER_RATE_LIMIT_PER_MINUTE`).
 - **Isolation is expressed as 404, never 403.** A request for another user's
   farm, field, crop cycle, observation or ingestion job answers `404`; using
   `403` would confirm that the resource exists.
