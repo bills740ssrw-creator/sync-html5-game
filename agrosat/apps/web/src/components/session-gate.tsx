@@ -9,14 +9,29 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
 
 export function SessionGate({ children }: { children: React.ReactNode }) {
-  const { session } = useAuth();
+  const { session, retry } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
     if (session.kind === "anonymous") router.replace("/login");
   }, [session, router]);
+
+  if (session.kind === "unavailable") {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 text-center">
+        <div>
+          <p className="text-sm text-muted-foreground">Can&rsquo;t reach the server.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            You are still signed in &mdash; the connection just dropped.
+          </p>
+        </div>
+        <Button onClick={retry}>Try again</Button>
+      </div>
+    );
+  }
 
   if (session.kind !== "authenticated") {
     return (
