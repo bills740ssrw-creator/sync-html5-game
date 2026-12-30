@@ -20,6 +20,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from app.core.config import get_settings
 from app.db import models  # noqa: F401 - imported for metadata side effects
 from app.db.base import Base
 
@@ -116,3 +117,30 @@ def test_migration_never_stores_raster_payloads(migration_sql: str) -> None:
     assert "BYTEA" not in raster[0]
     assert "object_key" in raster[0]
     assert "checksum_sha256" in raster[0]
+
+
+def test_migration_accepts_a_percent_encoded_database_password(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """URL-encoded characters in a password (`%40` for `@`) must not break Alembic.
+
+    `config.set_main_option` feeds configparser, which treats `%` as
+    interpolation syntax; an unescaped URL raises `ValueError` before any
+    migration runs.
+    """
+    encoded = (
+        "postgresql+psycopg://postgres:Strong%40Pass%231@db.example.test:6543/agrosat"
+        "?sslmode=require"
+    )
+    monkeypatch.setenv("AGROSAT_DATABASE_URL", encoded)
+    get_settings.cache_clear()
+    try:
+        config = Config(str(ALEMBIC_INI))
+        config.set_main_option("script_location", str(ALEMBIC_INI.parent / "migrations"))
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            command.upgrade(config, "head", sql=True)
+        assert config.get_main_option("sqlalchemy.url") == encoded
+        assert "CREATE TABLE" in buffer.getvalue()
+    finally:
+        get_settings.cache_clear()

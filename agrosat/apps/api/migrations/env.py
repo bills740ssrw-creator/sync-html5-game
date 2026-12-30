@@ -22,7 +22,10 @@ if config.config_file_name is not None:
 
 settings = get_settings()
 if settings.database_url:
-    config.set_main_option("sqlalchemy.url", settings.database_url)
+    # configparser interpolates `%` in option values; URL-encoded characters in
+    # a password (e.g. "%40" for "@") must be escaped on the way in. Reading
+    # the option back unescapes them, so the real URL reaches SQLAlchemy.
+    config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
