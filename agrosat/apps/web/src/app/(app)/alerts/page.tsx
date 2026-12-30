@@ -69,11 +69,19 @@ export default function AlertsPage() {
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-sm">
-                Fire pixel{" "}
-                <span className="font-display text-lg tabular-nums">
-                  {formatDistance(alert.distance_m)}
-                </span>{" "}
-                from a field
+                {alert.distance_m < 1 ? (
+                  <>
+                    Fire pixel <span className="font-medium">inside a field</span>
+                  </>
+                ) : (
+                  <>
+                    Fire pixel{" "}
+                    <span className="font-display text-lg tabular-nums">
+                      {formatDistance(alert.distance_m)}
+                    </span>{" "}
+                    from a field
+                  </>
+                )}
               </p>
               <Badge variant={alert.status === "active" ? "default" : "secondary"}>
                 {alert.status}

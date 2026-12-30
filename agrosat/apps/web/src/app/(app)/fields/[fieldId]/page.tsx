@@ -142,16 +142,16 @@ export default function FieldDetailPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="py-2 font-normal">Variable</th>
-                <th className="py-2 text-right font-normal">Value</th>
+                <th className="py-2 pr-4 font-normal">Variable</th>
+                <th className="py-2 pr-8 text-right font-normal">Value</th>
                 <th className="py-2 font-normal">Observed</th>
               </tr>
             </thead>
             <tbody>
               {observations.resource.data.items.map((row: ObservationResponse) => (
                 <tr key={row.id} className="border-b border-border/60">
-                  <td className="py-2">{row.variable}</td>
-                  <td className="py-2 text-right tabular-nums">
+                  <td className="py-2 pr-4">{row.variable}</td>
+                  <td className="py-2 pr-8 text-right tabular-nums">
                     {formatNumber(row.value, 1)}
                     {row.unit ? ` ${row.unit}` : ""}
                   </td>
