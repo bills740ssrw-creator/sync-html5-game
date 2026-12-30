@@ -157,8 +157,8 @@ export default function IngestionPage() {
       </section>
 
       {job && (
-        <section aria-label="Job status" className="mt-10 max-w-xl">
-          <h2 className="mb-2 text-lg font-medium">Job</h2>
+        <section aria-label="Job status" className="animate-fade-up mt-10 max-w-xl">
+          <h2 className="mb-2 font-display text-xl tracking-tight">Job</h2>
           <p className="text-sm">
             <span className="font-mono text-xs">{job.id}</span>{" "}
             <Badge variant={job.status === "succeeded" ? "default" : "secondary"}>

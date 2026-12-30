@@ -9,7 +9,20 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
+import { ContourLines } from "@/components/contour";
 import { Button } from "@/components/ui/button";
+
+function GateFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="animate-fade-in flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center">
+      <ContourLines
+        animated
+        className="h-8 w-36 text-primary/50 [&_path]:stroke-current [&_path]:stroke-[1.5]"
+      />
+      {children}
+    </div>
+  );
+}
 
 export function SessionGate({ children }: { children: React.ReactNode }) {
   const { session, retry } = useAuth();
@@ -21,7 +34,7 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
 
   if (session.kind === "unavailable") {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 text-center">
+      <GateFrame>
         <div>
           <p className="text-sm text-muted-foreground">Can&rsquo;t reach the server.</p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -29,17 +42,17 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
           </p>
         </div>
         <Button onClick={retry}>Try again</Button>
-      </div>
+      </GateFrame>
     );
   }
 
   if (session.kind !== "authenticated") {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
+      <GateFrame>
         <p className="text-sm text-muted-foreground">
           {session.kind === "loading" ? "Opening your ledger…" : "Redirecting to sign in…"}
         </p>
-      </div>
+      </GateFrame>
     );
   }
 

@@ -17,6 +17,7 @@ import {
   formatNumber,
   formatUtc,
 } from "@/lib/format";
+import { ListSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -139,7 +140,7 @@ export default function FiresPage() {
         )}
       </form>
 
-      {page.resource.kind === "loading" && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {page.resource.kind === "loading" && <ListSkeleton rows={6} />}
       {page.resource.kind === "error" && (
         <p role="alert" className="text-sm text-destructive">
           {page.resource.message}
@@ -152,11 +153,12 @@ export default function FiresPage() {
         </p>
       )}
       {page.resource.kind === "ready" &&
-        page.resource.data.items.map((detection: FireDetectionResponse) => (
+        page.resource.data.items.map((detection: FireDetectionResponse, index) => (
           <Link
             key={detection.id}
             href={`/fires/${detection.id}`}
-            className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border py-3 transition-colors hover:text-primary"
+            className="animate-fade-up flex flex-wrap items-baseline justify-between gap-2 border-b border-border py-3 transition-colors hover:text-primary"
+            style={{ animationDelay: `${index * 40}ms` }}
           >
             <span className="font-mono text-sm tabular-nums">
               {detection.latitude.toFixed(4)}, {detection.longitude.toFixed(4)}

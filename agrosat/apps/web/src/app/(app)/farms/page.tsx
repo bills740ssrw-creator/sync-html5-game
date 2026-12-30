@@ -7,6 +7,7 @@ import type { FarmResponse } from "@agrosat/api-client";
 
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";
+import { ListSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +47,7 @@ export default function FarmsPage() {
       />
 
       <section className="mb-10">
-        {resource.kind === "loading" && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {resource.kind === "loading" && <ListSkeleton rows={3} />}
         {resource.kind === "error" && (
           <p role="alert" className="text-sm text-destructive">
             {resource.message}
@@ -58,11 +59,12 @@ export default function FarmsPage() {
           </p>
         )}
         {resource.kind === "ready" &&
-          resource.data.items.map((farm: FarmResponse) => (
+          resource.data.items.map((farm: FarmResponse, index) => (
             <Link
               key={farm.id}
               href={`/farms/${farm.id}`}
-              className="flex items-baseline justify-between border-b border-border py-3 transition-colors hover:text-primary"
+              className="animate-fade-up group flex items-baseline justify-between border-b border-border py-3 transition-colors hover:text-primary"
+              style={{ animationDelay: `${index * 50}ms` }}
             >
               <span className="font-medium">{farm.name}</span>
               <span className="text-sm text-muted-foreground">
@@ -74,7 +76,7 @@ export default function FarmsPage() {
       </section>
 
       <section aria-label="Add a farm" className="max-w-md">
-        <h2 className="mb-3 text-lg font-medium">Record a farm</h2>
+        <h2 className="mb-3 font-display text-xl tracking-tight">Record a farm</h2>
         <form onSubmit={handleCreate} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="farm-name">Name</Label>

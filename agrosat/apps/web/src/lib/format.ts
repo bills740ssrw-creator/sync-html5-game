@@ -48,7 +48,7 @@ export function confidenceLabel(confidence: string | null | undefined): string {
 export function confidenceClasses(confidence: string | null | undefined): string {
   switch (confidence) {
     case "high":
-      return "bg-[--chart-1] text-[--primary-foreground]";
+      return "bg-chart-1 text-primary-foreground";
     case "nominal":
       return "bg-secondary text-secondary-foreground";
     case "low":

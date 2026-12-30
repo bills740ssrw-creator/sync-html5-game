@@ -11,6 +11,7 @@ import type { FireAlertResponse } from "@agrosat/api-client";
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";
 import { confidenceLabel, formatDistance, formatUtc } from "@/lib/format";
+import { ListSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 
@@ -47,7 +48,7 @@ export default function AlertsPage() {
         ))}
       </div>
 
-      {resource.kind === "loading" && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {resource.kind === "loading" && <ListSkeleton rows={4} />}
       {resource.kind === "error" && (
         <p role="alert" className="text-sm text-destructive">
           {resource.message}
@@ -60,8 +61,12 @@ export default function AlertsPage() {
         </p>
       )}
       {resource.kind === "ready" &&
-        resource.data.items.map((alert: FireAlertResponse) => (
-          <article key={alert.id} className="border-b border-border py-4">
+        resource.data.items.map((alert: FireAlertResponse, index) => (
+          <article
+            key={alert.id}
+            className="animate-fade-up border-b border-border py-4"
+            style={{ animationDelay: `${index * 50}ms` }}
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-sm">
                 Fire pixel{" "}

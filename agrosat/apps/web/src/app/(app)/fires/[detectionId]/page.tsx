@@ -15,7 +15,9 @@ import {
   formatNumber,
   formatUtc,
 } from "@/lib/format";
+import { ListSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function FireDetailPage() {
   const params = useParams<{ detectionId: string }>();
@@ -23,7 +25,13 @@ export default function FireDetailPage() {
   const { resource } = useApiResource(() => api.getFireDetection(detectionId), [detectionId]);
 
   if (resource.kind === "loading") {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
+    return (
+      <div role="status" aria-live="polite">
+        <span className="sr-only">Loading…</span>
+        <Skeleton className="h-10 w-64" />
+        <ListSkeleton rows={6} />
+      </div>
+    );
   }
   if (resource.kind === "error") {
     return (
@@ -77,7 +85,7 @@ export default function FireDetailPage() {
       </section>
 
       <section aria-label="Provenance" className="max-w-xl">
-        <h2 className="mb-2 text-lg font-medium">Provenance</h2>
+        <h2 className="mb-2 font-display text-xl tracking-tight">Provenance</h2>
         <pre className="overflow-x-auto rounded-md border border-border bg-card p-4 font-mono text-xs leading-relaxed">
           {JSON.stringify(detection.provenance, null, 2)}
         </pre>

@@ -14,6 +14,7 @@ import type { IngestionJobResponse, ObservationResponse } from "@agrosat/api-cli
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";
 import { formatNumber, formatUtc } from "@/lib/format";
+import { TableSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export default function FieldDetailPage() {
       />
 
       <section aria-label="Ingest data" className="mb-10 max-w-xl">
-        <h2 className="mb-1 text-lg font-medium">Ask the satellites</h2>
+        <h2 className="mb-1 font-display text-xl tracking-tight">Ask the satellites</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Weather comes from NASA POWER, fire pixels from NASA FIRMS. Jobs run in the
           background; their progress appears below once an attempt has been recorded.
@@ -108,7 +109,7 @@ export default function FieldDetailPage() {
           </p>
         )}
         {job && (
-          <div className="mt-4 border-l-2 border-primary/40 pl-4">
+          <div className="animate-fade-up mt-4 rounded-md border border-border bg-card px-4 py-3">
             <p className="text-sm">
               Job <span className="font-mono text-xs">{job.id}</span>{" "}
               <Badge variant={job.status === "succeeded" ? "default" : "secondary"}>
@@ -124,16 +125,19 @@ export default function FieldDetailPage() {
       </section>
 
       <section aria-label="Observations">
-        <h2 className="mb-3 text-lg font-medium">Observations</h2>
-        {observations.resource.kind === "loading" && (
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        )}
+        <h2 className="mb-3 font-display text-xl tracking-tight">Observations</h2>
+        {observations.resource.kind === "loading" && <TableSkeleton rows={5} />}
         {observations.resource.kind === "ready" &&
           observations.resource.data.items.length === 0 && (
             <p className="text-sm text-muted-foreground">
               Nothing recorded for this field yet. Request weather above, then reload.
             </p>
           )}
+        {observations.resource.kind === "error" && (
+          <p role="alert" className="text-sm text-destructive">
+            {observations.resource.message}
+          </p>
+        )}
         {observations.resource.kind === "ready" && (
           <table className="w-full text-sm">
             <thead>

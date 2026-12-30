@@ -16,6 +16,7 @@ import {
   parsePolygon,
   squarePolygonAround,
 } from "@/lib/format";
+import { ListSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,18 +86,25 @@ export default function FarmDetailPage() {
       />
 
       <section aria-label="Fields" className="mb-10">
-        <h2 className="mb-3 text-lg font-medium">Fields</h2>
+        <h2 className="mb-3 font-display text-xl tracking-tight">Fields</h2>
+        {fields.resource.kind === "loading" && <ListSkeleton rows={2} />}
+        {fields.resource.kind === "error" && (
+          <p role="alert" className="text-sm text-destructive">
+            {fields.resource.message}
+          </p>
+        )}
         {fields.resource.kind === "ready" && fields.resource.data.items.length === 0 && (
           <p className="text-sm text-muted-foreground">
             No fields yet. A field needs a boundary drawn as a GeoJSON polygon.
           </p>
         )}
         {fields.resource.kind === "ready" &&
-          fields.resource.data.items.map((field: FieldResponse) => (
+          fields.resource.data.items.map((field: FieldResponse, index) => (
             <Link
               key={field.id}
               href={`/fields/${field.id}`}
-              className="flex items-baseline justify-between border-b border-border py-3 transition-colors hover:text-primary"
+              className="animate-fade-up flex items-baseline justify-between border-b border-border py-3 transition-colors hover:text-primary"
+              style={{ animationDelay: `${index * 50}ms` }}
             >
               <span className="font-medium">{field.name}</span>
               <span className="text-sm tabular-nums text-muted-foreground">
@@ -108,7 +116,13 @@ export default function FarmDetailPage() {
       </section>
 
       <section aria-label="Fire near this farm" className="mb-10">
-        <h2 className="mb-3 text-lg font-medium">Fire near this farm</h2>
+        <h2 className="mb-3 font-display text-xl tracking-tight">Fire near this farm</h2>
+        {nearby.resource.kind === "loading" && <ListSkeleton rows={2} />}
+        {nearby.resource.kind === "error" && (
+          <p role="alert" className="text-sm text-destructive">
+            {nearby.resource.message}
+          </p>
+        )}
         {nearby.resource.kind === "ready" && nearby.resource.data.items.length === 0 && (
           <p className="text-sm text-muted-foreground">
             Nothing stored within 25 km of the field centroids. Ingest fire data from a field
@@ -116,8 +130,12 @@ export default function FarmDetailPage() {
           </p>
         )}
         {nearby.resource.kind === "ready" &&
-          nearby.resource.data.items.map((item: NearbyDetectionResponse) => (
-            <div key={item.detection.id} className="border-b border-border py-3">
+          nearby.resource.data.items.map((item: NearbyDetectionResponse, index) => (
+            <div
+              key={item.detection.id}
+              className="animate-fade-up border-b border-border py-3"
+              style={{ animationDelay: `${index * 50}ms` }}
+            >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm">
                   <span className="font-medium tabular-nums">
@@ -139,7 +157,7 @@ export default function FarmDetailPage() {
       </section>
 
       <section aria-label="Add a field" className="max-w-xl">
-        <h2 className="mb-1 text-lg font-medium">Draw a field</h2>
+        <h2 className="mb-1 font-display text-xl tracking-tight">Draw a field</h2>
         <p className="mb-3 text-sm text-muted-foreground">
           Paste the boundary as GeoJSON (longitude first, WGS84). The starter polygon below is
           centred on the farm location once a field exists — otherwise edit the numbers.

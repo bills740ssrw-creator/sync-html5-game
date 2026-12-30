@@ -1,7 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 
 import { AuthProvider } from "@/lib/auth";
+
+const display = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display-family",
+  display: "swap",
+});
+
+const sans = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans-family",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -9,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s | AgroSat",
   },
   description:
-    "Global agricultural intelligence and early warning: daily advisories, crop health monitoring, irrigation intelligence and extreme-weather alerts.",
+    "Satellite-fed farm ledger: NASA POWER weather and NASA FIRMS fire data with provenance on every number.",
   applicationName: "AgroSat",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
@@ -39,7 +52,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-dvh bg-background font-sans text-foreground">
         <AuthProvider>{children}</AuthProvider>
       </body>
