@@ -34,8 +34,13 @@ pytest-of-*/
 # Local cache and object-storage roots (POWER response cache, raster objects)
 var/
 
+# --- Vercel CLI local project links ---
+.vercel/
+
 # --- Editors & OS ---
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+.vercel
+.env*

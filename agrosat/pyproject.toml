@@ -56,6 +56,11 @@ include = [
     "raster_storage*",
 ]
 
+# Vercel Python runtime entrypoint (root index.py re-exports the FastAPI app
+# after adding the monorepo package roots to sys.path). See vercel.json.
+[tool.vercel]
+entrypoint = "index:app"
+
 [tool.pytest.ini_options]
 testpaths = [
     "apps/api/tests",

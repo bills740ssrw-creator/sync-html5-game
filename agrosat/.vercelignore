@@ -1,0 +1,73 @@
+# Keep the Vercel API deployment upload small and secret-free.
+# Mirrors .dockerignore, tuned for the Python-only API project rooted at agrosat/.
+
+# --- VCS ---
+.git/
+.gitattributes
+.gitignore
+
+# --- Python local environments, caches and build output ---
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+**/*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+pytest-of-*/
+
+# --- Node / Next.js artifacts (web deploys as its own project) ---
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+*.tsbuildinfo
+.eslintcache
+apps/web/
+packages/api_client/
+
+# --- Tests, docs and operator scripts are not runtime code ---
+apps/api/tests/
+workers/ingestion/tests/
+packages/*/tests/
+tests/
+docs/
+scripts/
+infrastructure/
+AGENTS.md
+
+# --- Secrets & local configuration: never upload ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+credentials*.json
+*_credentials*
+*secret*
+*.sqlite3
+*.db
+
+# --- Local data, caches and editor noise ---
+var/
+pgdata/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+docker-compose.yml
+requirements.lock
+pnpm-lock.yaml
+pnpm-workspace.yaml
+package.json
