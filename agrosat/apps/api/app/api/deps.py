@@ -66,6 +66,24 @@ def get_pagination(
 Pagination = Annotated[tuple[int, int], Depends(get_pagination)]
 
 
+def client_key(request: Request) -> str:
+    """Best-effort client address for rate limiting.
+
+    Behind a proxy (Vercel, nginx) the socket peer is the proxy, so every
+    visitor would share one window. Prefer the edge-set ``x-real-ip`` header,
+    then the first ``x-forwarded-for`` hop, then the socket peer for local dev.
+    """
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip.strip()
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return request.client.host if request.client else "unknown"
+
+
 def rate_limit(scope: Literal["login", "register"]) -> Callable[[Request], None]:
     """Build a per-client fixed-window rate-limit dependency for `scope`.
 
@@ -80,7 +98,7 @@ def rate_limit(scope: Literal["login", "register"]) -> Callable[[Request], None]
             limit = settings.auth_login_rate_limit_per_minute
         else:
             limit = settings.auth_register_rate_limit_per_minute
-        client = request.client.host if request.client else "unknown"
+        client = client_key(request)
         if not default_limiter().hit(f"{scope}:{client}", limit=limit):
             raise RateLimitError("Too many attempts; please try again later.")
 

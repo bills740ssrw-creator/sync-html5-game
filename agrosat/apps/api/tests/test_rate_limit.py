@@ -91,3 +91,32 @@ def test_default_limiter_is_shared_and_resettable() -> None:
     assert default_limiter().hit("probe", limit=1) is False
     reset_default_limiter()
     assert default_limiter().hit("probe", limit=1) is True
+
+
+def test_rate_limit_uses_the_forwarded_client_address(auth_client: TestClient) -> None:
+    """Behind a proxy every socket peer is the proxy; windows must key on the edge IP."""
+    client_a = {"x-real-ip": "203.0.113.7"}
+    client_b = {"x-real-ip": "203.0.113.8"}
+
+    assert auth_client.post("/api/v1/auth/login", json=LOGIN, headers=client_a).status_code != 429
+    assert auth_client.post("/api/v1/auth/login", json=LOGIN, headers=client_a).status_code != 429
+    assert auth_client.post("/api/v1/auth/login", json=LOGIN, headers=client_a).status_code == 429
+    # A different client behind the same proxy is not throttled by client A.
+    assert auth_client.post("/api/v1/auth/login", json=LOGIN, headers=client_b).status_code != 429
+
+
+def test_forwarded_for_is_used_when_real_ip_is_absent() -> None:
+    from starlette.requests import Request
+
+    request = Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/auth/login",
+            "headers": [(b"x-forwarded-for", b"198.51.100.4, 10.0.0.1")],
+            "client": ("10.0.0.1", 1234),
+        }
+    )
+    from app.api.deps import client_key
+
+    assert client_key(request) == "198.51.100.4"
