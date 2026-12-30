@@ -21,6 +21,18 @@ _session_factory: sessionmaker[Session] | None = None
 _engine_lock = threading.RLock()
 
 
+def psycopg_connect_args() -> dict[str, object]:
+    """Extra psycopg options passed to every engine connection.
+
+    Hosted connection poolers in transaction mode (Supabase's port 6543,
+    pgbouncer) hand each statement a different backend session, so psycopg's
+    automatic server-side prepared statements (after five repeats) can
+    reference a statement that no longer exists. Disabling the auto-prepare
+    keeps the driver safe behind any pooler.
+    """
+    return {"prepare_threshold": None}
+
+
 def get_engine() -> Engine:
     """Return the process-wide engine, creating it on first use.
 
@@ -42,6 +54,7 @@ def get_engine() -> Engine:
                 pool_pre_ping=True,
                 pool_size=settings.db_pool_size,
                 max_overflow=settings.db_max_overflow,
+                connect_args=psycopg_connect_args(),
             )
             _session_factory = sessionmaker(
                 bind=_engine,

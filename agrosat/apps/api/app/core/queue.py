@@ -74,6 +74,9 @@ def get_huey() -> Huey:
         dsn=dsn,
         table_prefix=TABLE_PREFIX,
         create_tables=False,
+        # Poolers in transaction mode (Supabase port 6543) cannot keep
+        # psycopg's automatic server-side prepared statements; disable them.
+        prepare_threshold=None,
     )
 
 
