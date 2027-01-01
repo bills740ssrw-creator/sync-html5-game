@@ -1,21 +1,34 @@
 "use client";
 
 /**
- * Fire-proximity alerts. The wording here carries the project's integrity
- * rules: an alert says a detection was near a field, nothing more.
+ * Fire-proximity alerts, written for a person: which field, how close, how
+ * old, how sure. The honesty rule stays: an alert says a heat spot was seen
+ * near a field, nothing more.
  */
 import { useState } from "react";
 
 import type { FireAlertResponse } from "@agrosat/api-client";
 
-import { api } from "@/lib/api";
+import { api, loadFieldDirectory } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";
-import { confidenceLabel, formatDistance, formatUtc } from "@/lib/format";
+import {
+  alertStatusLabel,
+  confidenceSentence,
+  describeDistanceTo,
+  formatDayNumber,
+} from "@/lib/plain-language";
 import { ListSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 
 type StatusFilter = "" | "active" | "expired" | "acknowledged";
+
+const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
+  { value: "", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "expired", label: "Expired" },
+  { value: "acknowledged", label: "Acknowledged" },
+];
 
 export default function AlertsPage() {
   const [status, setStatus] = useState<StatusFilter>("");
@@ -23,16 +36,18 @@ export default function AlertsPage() {
     () => api.listFireAlerts({ limit: 50, status: status || undefined }),
     [status],
   );
+  const directory = useApiResource(loadFieldDirectory, []);
+  const fieldNames = directory.resource.kind === "ready" ? directory.resource.data : null;
 
   return (
     <div>
       <PageHeader
         title="Alerts"
-        lede="An alert records that a satellite saw fire within 25 km of a field. It does not say the field is burning."
+        lede="A warning appears when a satellite sees a heat spot close to one of your fields. A heat spot is not a confirmed fire, so check before you act."
       />
 
-      <div className="mb-6 flex items-center gap-2">
-        {(["", "active", "expired", "acknowledged"] as const).map((value) => (
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        {STATUS_FILTERS.map(({ value, label }) => (
           <button
             key={value || "all"}
             type="button"
@@ -43,7 +58,7 @@ export default function AlertsPage() {
                 : "border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            {value === "" ? "All" : value}
+            {label}
           </button>
         ))}
       </div>
@@ -55,46 +70,38 @@ export default function AlertsPage() {
         </p>
       )}
       {resource.kind === "ready" && resource.data.items.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No alerts under this filter. Alerts are created when ingested fire data falls within
-          the threshold of one of your fields.
+        <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+          No alerts here. When a satellite sees a heat spot close to one of your fields, it will
+          appear here.
         </p>
       )}
       {resource.kind === "ready" &&
-        resource.data.items.map((alert: FireAlertResponse, index) => (
-          <article
-            key={alert.id}
-            className="animate-fade-up border-b border-border py-4"
-            style={{ animationDelay: `${index * 50}ms` }}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm">
-                {alert.distance_m < 1 ? (
-                  <>
-                    Fire pixel <span className="font-medium">inside a field</span>
-                  </>
-                ) : (
-                  <>
-                    Fire pixel{" "}
-                    <span className="font-display text-lg tabular-nums">
-                      {formatDistance(alert.distance_m)}
-                    </span>{" "}
-                    from a field
-                  </>
-                )}
+        resource.data.items.map((alert: FireAlertResponse, index) => {
+          const place = fieldNames?.get(alert.field_id);
+          const target = place?.fieldName ?? "your field";
+          return (
+            <article
+              key={alert.id}
+              className="animate-fade-up border-b border-border py-4"
+              style={{ animationDelay: `${index * 50}ms` }}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-medium">
+                  Heat spot {describeDistanceTo(alert.distance_m, target)}
+                </p>
+                <Badge variant={alert.status === "active" ? "default" : "secondary"}>
+                  {alertStatusLabel(alert.status)}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Seen around {formatDayNumber(alert.window_start.slice(0, 10))} ·{" "}
+                {alert.detection_count} satellite reading(s) ·{" "}
+                {confidenceSentence(alert.confidence)}
+                {place ? ` · Farm: ${place.farmName}` : ""}
               </p>
-              <Badge variant={alert.status === "active" ? "default" : "secondary"}>
-                {alert.status}
-              </Badge>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {alert.detection_count} observation(s) in the window · nearest seen{" "}
-              {formatUtc(alert.window_end)} · confidence{" "}
-              {confidenceLabel(alert.confidence).toLowerCase()} · threshold{" "}
-              {formatDistance(alert.threshold_m)}
-            </p>
-          </article>
-        ))}
+            </article>
+          );
+        })}
     </div>
   );
 }

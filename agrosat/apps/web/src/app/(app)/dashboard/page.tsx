@@ -1,205 +1,277 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CloudSun, Flame, Info } from "lucide-react";
 
-import type { FireAlertResponse, FireDetectionResponse } from "@agrosat/api-client";
+import type {
+  FieldResponse,
+  FireAlertResponse,
+  FireDetectionResponse,
+} from "@agrosat/api-client";
 
-import { api } from "@/lib/api";
+import { api, loadFieldDirectory } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useApiResource } from "@/lib/use-api-resource";
-import { confidenceClasses, confidenceLabel, formatDistance, formatUtc } from "@/lib/format";
+import { confidenceClasses, formatNumber } from "@/lib/format";
+import {
+  confidenceSentence,
+  confidenceWord,
+  describeDistanceTo,
+  describeSatellite,
+  formatDateTimePlain,
+  formatDayNumber,
+  relativeDayLabel,
+  weatherDaySummary,
+  weatherDays,
+  type WeatherDay,
+} from "@/lib/plain-language";
 import { ListSkeleton } from "@/components/loading";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-function StatTile({
-  label,
-  value,
+interface WeatherOverview {
+  fieldId: string;
+  fieldName: string;
+  day: WeatherDay;
+}
+
+interface Overview {
+  farmTotal: number;
+  fieldCount: number;
+  weather: WeatherOverview | null;
+}
+
+async function loadOverview(): Promise<Overview> {
+  const farmPage = await api.listFarms({ limit: 50 });
+  const fields: FieldResponse[] = [];
+  for (const farm of farmPage.items.slice(0, 5)) {
+    const fieldPage = await api.listFields(farm.id, { limit: 100 });
+    fields.push(...fieldPage.items);
+  }
+
+  let weather: WeatherOverview | null = null;
+  for (const field of fields.slice(0, 3)) {
+    const observations = await api.listFieldObservations(field.id, { limit: 100 });
+    const latest = weatherDays(observations.items).find((day) => day.recorded > 0);
+    if (latest) {
+      weather = { fieldId: field.id, fieldName: field.name, day: latest };
+      break;
+    }
+  }
+
+  return { farmTotal: farmPage.total, fieldCount: fields.length, weather };
+}
+
+function SectionHeading({
+  icon: Icon,
+  title,
   href,
-  delay,
+  linkLabel,
 }: {
-  label: string;
-  value: string;
-  href: string;
-  delay: number;
+  icon: typeof Flame;
+  title: string;
+  href?: string;
+  linkLabel?: string;
 }) {
   return (
+    <div className="mb-3 flex items-center justify-between gap-4">
+      <h2 className="flex items-center gap-2 font-display text-xl tracking-tight">
+        <Icon aria-hidden="true" className="size-4 text-primary" />
+        {title}
+      </h2>
+      {href && linkLabel && (
+        <Button asChild variant="ghost" size="sm">
+          <Link href={href}>
+            {linkLabel} <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function AlertRow({ alert, target }: { alert: FireAlertResponse; target: string }) {
+  return (
     <Link
-      href={href}
-      className="animate-fade-up group flex flex-col gap-1 border-b border-border py-4 transition-colors hover:border-primary/60"
-      style={{ animationDelay: `${delay}ms` }}
+      href="/alerts"
+      className="animate-fade-up flex flex-col gap-1 rounded-md border border-border bg-card px-4 py-3 transition-colors hover:border-primary/50"
     >
-      <span className="text-xs tracking-wide text-muted-foreground uppercase">{label}</span>
-      <span className="font-display text-4xl tabular-nums tracking-tight transition-colors group-hover:text-primary">
-        {value}
-      </span>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-medium">
+          Heat spot {describeDistanceTo(alert.distance_m, target)}
+        </p>
+        <Badge variant="default">Active</Badge>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Seen around {formatDayNumber(alert.window_start.slice(0, 10))} ·{" "}
+        {alert.detection_count} satellite reading(s) · {confidenceSentence(alert.confidence)}
+      </p>
     </Link>
   );
 }
 
-function EmptyNote({ children }: { children: React.ReactNode }) {
-  return <p className="border-b border-border/60 py-4 text-sm text-muted-foreground">{children}</p>;
-}
-
 export default function DashboardPage() {
-  const farms = useApiResource(() => api.listFarms({ limit: 1 }), []);
-  const alerts = useApiResource(() => api.listFireAlerts({ limit: 5 }), []);
-  const fires = useApiResource(() => api.listFires({ limit: 5 }), []);
+  const { session } = useAuth();
+  const firstName =
+    session.kind === "authenticated" ? session.user.display_name.split(/\s+/)[0] : null;
 
+  const alerts = useApiResource(() => api.listFireAlerts({ limit: 10 }), []);
+  const fires = useApiResource(() => api.listFires({ limit: 5 }), []);
+  const overview = useApiResource(loadOverview, []);
+  const directory = useApiResource(loadFieldDirectory, []);
+
+  const activeAlerts =
+    alerts.resource.kind === "ready"
+      ? alerts.resource.data.items.filter((alert) => alert.status === "active")
+      : [];
+  const fieldNames = directory.resource.kind === "ready" ? directory.resource.data : null;
   const anyError =
-    farms.resource.kind === "error" ||
     alerts.resource.kind === "error" ||
-    fires.resource.kind === "error";
+    fires.resource.kind === "error" ||
+    overview.resource.kind === "error";
 
   return (
     <div>
-      <PageHeader title="Overview" lede="What the satellites saw, and what it means for your fields." />
+      <PageHeader
+        title={firstName ? `Hello, ${firstName}` : "Home"}
+        lede="Here is what NASA satellites saw around your fields."
+      />
 
-      <section aria-label="Ledger" className="mb-12">
-        {anyError && (
-          <p role="alert" className="mb-4 text-sm text-destructive">
-            The API could not be reached. Try again in a moment.
+      {anyError && (
+        <p role="alert" className="mb-6 text-sm text-destructive">
+          Some of your information could not be loaded right now. Please try again in a moment.
+        </p>
+      )}
+
+      {/* Fire alerts first: the safety signal a farmer looks for */}
+      <section aria-label="Fire alerts" className="mb-12">
+        <SectionHeading icon={Flame} title="Fire alerts" href="/alerts" linkLabel="All alerts" />
+        {alerts.resource.kind === "loading" && <ListSkeleton rows={2} />}
+        {alerts.resource.kind === "ready" && activeAlerts.length === 0 && (
+          <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+            No active fire alerts. You will see a warning here when a satellite sees a heat spot
+            close to one of your fields.
           </p>
         )}
-        <div className="grid gap-x-8 sm:grid-cols-3">
-          {farms.resource.kind === "ready" ? (
-            <StatTile label="Farms" value={String(farms.resource.data.total)} href="/farms" delay={0} />
-          ) : farms.resource.kind === "loading" ? (
-            <div className="py-4">
-              <Skeleton className="h-3 w-16" />
-              <Skeleton className="mt-3 h-9 w-12" />
-            </div>
-          ) : null}
-          {alerts.resource.kind === "ready" ? (
-            <StatTile
-              label="Active alerts"
-              value={String(
-                alerts.resource.data.items.filter((alert) => alert.status === "active").length,
-              )}
-              href="/alerts"
-              delay={70}
-            />
-          ) : alerts.resource.kind === "loading" ? (
-            <div className="py-4">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="mt-3 h-9 w-12" />
-            </div>
-          ) : null}
-          {fires.resource.kind === "ready" ? (
-            <StatTile
-              label="Fire pixels stored"
-              value={String(fires.resource.data.total)}
-              href="/fires"
-              delay={140}
-            />
-          ) : fires.resource.kind === "loading" ? (
-            <div className="py-4">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="mt-3 h-9 w-12" />
-            </div>
-          ) : null}
-        </div>
+        {alerts.resource.kind === "ready" && activeAlerts.length > 0 && (
+          <div className="flex flex-col gap-2">
+            {activeAlerts.slice(0, 3).map((alert) => (
+              <AlertRow
+                key={alert.id}
+                alert={alert}
+                target={fieldNames?.get(alert.field_id)?.fieldName ?? "your field"}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <section aria-label="Latest alerts">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-display text-xl tracking-tight">Latest alerts</h2>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/alerts">
-                All alerts <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </Button>
+      {/* Weather: one plain line about the latest day we have */}
+      <section aria-label="Weather" className="mb-12">
+        <SectionHeading
+          icon={CloudSun}
+          title="Weather on your fields"
+          href="/farms"
+          linkLabel="My farms"
+        />
+        {overview.resource.kind === "loading" && (
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-4 w-80 max-w-full" />
           </div>
-          {alerts.resource.kind === "loading" && <ListSkeleton rows={3} />}
-          {alerts.resource.kind === "ready" && alerts.resource.data.items.length === 0 && (
-            <EmptyNote>
-              Nothing yet. Alerts appear after fire data is ingested near one of your fields.
-            </EmptyNote>
+        )}
+        {overview.resource.kind === "ready" && overview.resource.data.fieldCount === 0 && (
+          <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+            You have no fields yet. Add a farm and a field to start collecting weather for it.
+          </p>
+        )}
+        {overview.resource.kind === "ready" &&
+          overview.resource.data.fieldCount > 0 &&
+          !overview.resource.data.weather && (
+            <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+              No weather recorded yet. Open one of your fields and press &ldquo;Get weather&rdquo;
+              to fetch it from NASA.
+            </p>
           )}
-          {alerts.resource.kind === "ready" &&
-            alerts.resource.data.items.slice(0, 3).map((alert: FireAlertResponse, index) => (
-              <div
-                key={alert.id}
-                className="animate-fade-up border-b border-border py-3"
+        {overview.resource.kind === "ready" && overview.resource.data.weather && (
+          <Link
+            href={`/fields/${overview.resource.data.weather.fieldId}`}
+            className="animate-fade-up flex flex-col gap-1 rounded-md border border-border bg-card px-4 py-4 transition-colors hover:border-primary/50"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="font-medium">{overview.resource.data.weather.fieldName}</p>
+              <span className="text-xs text-muted-foreground">
+                {formatDayNumber(overview.resource.data.weather.day.date)} (
+                {relativeDayLabel(`${overview.resource.data.weather.day.date}T00:00:00Z`)})
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {weatherDaySummary(overview.resource.data.weather.day)}
+            </p>
+          </Link>
+        )}
+      </section>
+
+      {/* Latest heat spots seen anywhere in the stored catalogue */}
+      <section aria-label="Latest heat spots" className="mb-12">
+        <SectionHeading
+          icon={Flame}
+          title="Latest heat spots"
+          href="/fires"
+          linkLabel="Fire watch"
+        />
+        {fires.resource.kind === "loading" && <ListSkeleton rows={4} />}
+        {fires.resource.kind === "ready" && fires.resource.data.items.length === 0 && (
+          <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+            No heat spots stored yet. Fetch fire data from one of your fields to fill this list.
+          </p>
+        )}
+        {fires.resource.kind === "ready" &&
+          fires.resource.data.items
+            .slice(0, 4)
+            .map((detection: FireDetectionResponse, index) => (
+              <Link
+                key={detection.id}
+                href={`/fires/${detection.id}`}
+                className="animate-fade-up flex flex-col gap-1 border-b border-border py-3 transition-colors hover:text-primary"
                 style={{ animationDelay: `${index * 60}ms` }}
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm">
-                    {alert.distance_m < 1 ? (
-                      <>
-                        Fire pixel <span className="font-medium">inside a field</span>
-                      </>
-                    ) : (
-                      <>
-                        Fire pixel{" "}
-                        <span className="font-medium tabular-nums">
-                          {formatDistance(alert.distance_m)}
-                        </span>{" "}
-                        from a field
-                      </>
-                    )}
-                  </p>
-                  <Badge variant={alert.status === "active" ? "default" : "secondary"}>
-                    {alert.status}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {alert.detection_count} observation(s) · seen {formatUtc(alert.window_end)} ·
-                  confidence {confidenceLabel(alert.confidence).toLowerCase()}
-                </p>
-              </div>
-            ))}
-        </section>
-
-        <section aria-label="Latest detections">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-display text-xl tracking-tight">Latest fire pixels</h2>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/fires">
-                Fire watch <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </Button>
-          </div>
-          {fires.resource.kind === "loading" && <ListSkeleton rows={4} />}
-          {fires.resource.kind === "ready" && fires.resource.data.items.length === 0 && (
-            <EmptyNote>
-              No detections stored yet. Request an ingestion from a field page or Data intake.
-            </EmptyNote>
-          )}
-          {fires.resource.kind === "ready" &&
-            fires.resource.data.items
-              .slice(0, 4)
-              .map((detection: FireDetectionResponse, index) => (
-                <div
-                  key={detection.id}
-                  className="animate-fade-up border-b border-border py-3"
-                  style={{ animationDelay: `${index * 60}ms` }}
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="font-mono text-sm tabular-nums">
-                      {detection.latitude.toFixed(4)}, {detection.longitude.toFixed(4)}
-                    </p>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs ${confidenceClasses(detection.confidence)}`}
-                    >
-                      {confidenceLabel(detection.confidence)}
+                  <p className="text-sm font-medium">
+                    {formatDateTimePlain(detection.acquired_at)}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      ({relativeDayLabel(detection.acquired_at)})
                     </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {detection.satellite} · {detection.product_code} · seen{" "}
-                    {formatUtc(detection.acquired_at)}
                   </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs ${confidenceClasses(detection.confidence)}`}
+                  >
+                    {confidenceWord(detection.confidence)} confidence
+                  </span>
                 </div>
-              ))}
-        </section>
-      </div>
+                <p className="text-xs text-muted-foreground">
+                  {detection.frp !== null ? `Heat power ${formatNumber(detection.frp, 1)} MW · ` : ""}
+                  Seen by {describeSatellite(detection.satellite)} satellite
+                </p>
+              </Link>
+            ))}
+      </section>
 
-      <p className="mt-10 text-xs text-muted-foreground">
-        A detection is a satellite pixel classified as fire. It is not a verified fire on the ground.
-      </p>
+      <aside className="flex gap-3 rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+        <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+        <div className="space-y-1">
+          <p>
+            <span className="font-medium text-foreground">Weather</span> comes from NASA&apos;s
+            weather model for the area around each field. It is usually 2 to 3 days behind today.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">A heat spot</span> is a satellite reading
+            of fire-like heat. It is usually a few hours old, and it is not a confirmed fire.
+          </p>
+        </div>
+      </aside>
     </div>
   );
 }

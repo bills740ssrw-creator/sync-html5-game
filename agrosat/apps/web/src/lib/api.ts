@@ -33,3 +33,28 @@ export function storeToken(token: string | undefined): void {
 export const api = new ApiClient({
   getToken: loadToken,
 });
+
+export interface FieldDirectoryEntry {
+  fieldId: string;
+  fieldName: string;
+  farmName: string;
+}
+
+/**
+ * Load every field of the signed-in user keyed by field id, so alerts and
+ * summaries can say "Cardamom Plot" instead of a UUID.
+ */
+export async function loadFieldDirectory(): Promise<Map<string, FieldDirectoryEntry>> {
+  const farms = await api.listFarms({ limit: 50 });
+  const groups = await Promise.all(
+    farms.items.map(async (farm) => {
+      const fields = await api.listFields(farm.id, { limit: 200 });
+      return fields.items.map((field) => ({
+        fieldId: field.id,
+        fieldName: field.name,
+        farmName: farm.name,
+      }));
+    }),
+  );
+  return new Map(groups.flat().map((entry) => [entry.fieldId, entry]));
+}

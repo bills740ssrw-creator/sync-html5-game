@@ -3,20 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { Flame, Sprout } from "lucide-react";
 
 import type { FieldResponse, NearbyDetectionResponse } from "@agrosat/api-client";
 
 import { api } from "@/lib/api";
 import { useApiResource } from "@/lib/use-api-resource";
-import {
-  confidenceClasses,
-  confidenceLabel,
-  formatDistance,
-  formatUtc,
-  parsePolygon,
-  squarePolygonAround,
-} from "@/lib/format";
+import { parsePolygon, squarePolygonAround } from "@/lib/format";
 import { ListSkeleton } from "@/components/loading";
+import { NearbyFireList } from "@/components/nearby-fire-list";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,8 +40,7 @@ export default function FarmDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const farmLocation =
-    farm.resource.kind === "ready" ? farm.resource.data.location : null;
+  const farmLocation = farm.resource.kind === "ready" ? farm.resource.data.location : null;
 
   async function handleCreateField(event: React.FormEvent) {
     event.preventDefault();
@@ -68,7 +62,7 @@ export default function FarmDetailPage() {
       setBoundary("");
       fields.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Creating the field failed.");
+      setError(cause instanceof Error ? cause.message : "Adding the field failed.");
     } finally {
       setBusy(false);
     }
@@ -85,8 +79,11 @@ export default function FarmDetailPage() {
         }
       />
 
-      <section aria-label="Fields" className="mb-10">
-        <h2 className="mb-3 font-display text-xl tracking-tight">Fields</h2>
+      <section aria-label="Fields on this farm" className="mb-10">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl tracking-tight">
+          <Sprout aria-hidden="true" className="size-4 text-primary" />
+          Fields on this farm
+        </h2>
         {fields.resource.kind === "loading" && <ListSkeleton rows={2} />}
         {fields.resource.kind === "error" && (
           <p role="alert" className="text-sm text-destructive">
@@ -94,8 +91,9 @@ export default function FarmDetailPage() {
           </p>
         )}
         {fields.resource.kind === "ready" && fields.resource.data.items.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No fields yet. A field needs a boundary drawn as a GeoJSON polygon.
+          <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+            No fields yet. A field is one plot of land. Add it below so NASA&apos;s weather and fire
+            readings can be matched to it.
           </p>
         )}
         {fields.resource.kind === "ready" &&
@@ -103,20 +101,23 @@ export default function FarmDetailPage() {
             <Link
               key={field.id}
               href={`/fields/${field.id}`}
-              className="animate-fade-up flex items-baseline justify-between border-b border-border py-3 transition-colors hover:text-primary"
+              className="animate-fade-up flex items-baseline justify-between gap-4 border-b border-border py-3 transition-colors hover:text-primary"
               style={{ animationDelay: `${index * 50}ms` }}
             >
               <span className="font-medium">{field.name}</span>
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {field.area} {field.area_unit} · {field.centroid.latitude.toFixed(4)},{" "}
-                {field.centroid.longitude.toFixed(4)}
+              <span className="text-right text-sm tabular-nums text-muted-foreground">
+                {field.area} {field.area_unit} · {field.centroid.latitude.toFixed(2)},{" "}
+                {field.centroid.longitude.toFixed(2)}
               </span>
             </Link>
           ))}
       </section>
 
       <section aria-label="Fire near this farm" className="mb-10">
-        <h2 className="mb-3 font-display text-xl tracking-tight">Fire near this farm</h2>
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl tracking-tight">
+          <Flame aria-hidden="true" className="size-4 text-primary" />
+          Fire near this farm
+        </h2>
         {nearby.resource.kind === "loading" && <ListSkeleton rows={2} />}
         {nearby.resource.kind === "error" && (
           <p role="alert" className="text-sm text-destructive">
@@ -124,47 +125,25 @@ export default function FarmDetailPage() {
           </p>
         )}
         {nearby.resource.kind === "ready" && nearby.resource.data.items.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            Nothing stored within 25 km of the field centroids. Ingest fire data from a field
-            page to populate this.
+          <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+            No heat spots near this farm in the data fetched so far. Open a field and press
+            &ldquo;Get fire data&rdquo; to fetch it from NASA.
           </p>
         )}
-        {nearby.resource.kind === "ready" &&
-          nearby.resource.data.items.map((item: NearbyDetectionResponse, index) => (
-            <div
-              key={item.detection.id}
-              className="animate-fade-up border-b border-border py-3"
-              style={{ animationDelay: `${index * 50}ms` }}
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm">
-                  <span className="font-medium tabular-nums">
-                    {formatDistance(item.distance_m)}
-                  </span>
-                  {item.inside_field ? " — inside a field boundary" : " from the field edge"}
-                </p>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs ${confidenceClasses(item.detection.confidence)}`}
-                >
-                  {confidenceLabel(item.detection.confidence)}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {item.detection.satellite} · seen {formatUtc(item.detection.acquired_at)}
-              </p>
-            </div>
-          ))}
+        {nearby.resource.kind === "ready" && (
+          <NearbyFireList items={nearby.resource.data.items as NearbyDetectionResponse[]} />
+        )}
       </section>
 
       <section aria-label="Add a field" className="max-w-xl">
-        <h2 className="mb-1 font-display text-xl tracking-tight">Draw a field</h2>
+        <h2 className="mb-1 font-display text-xl tracking-tight">Add a field</h2>
         <p className="mb-3 text-sm text-muted-foreground">
-          Paste the boundary as GeoJSON (longitude first, WGS84). The starter polygon below is
-          centred on the farm location once a field exists — otherwise edit the numbers.
+          Give the plot a name and its size. For the boundary, press &ldquo;Fill a square around
+          the farm&rdquo; to start with a simple square, then adjust the numbers if you need to.
         </p>
         <form onSubmit={handleCreateField} className="flex flex-col gap-4">
-          <div className="flex gap-4">
-            <div className="flex flex-1 flex-col gap-1.5">
+          <div className="flex flex-wrap gap-4">
+            <div className="flex min-w-40 flex-1 flex-col gap-1.5">
               <Label htmlFor="field-name">Field name</Label>
               <Input
                 id="field-name"
@@ -174,8 +153,8 @@ export default function FarmDetailPage() {
                 placeholder="East plot"
               />
             </div>
-            <div className="flex w-28 flex-col gap-1.5">
-              <Label htmlFor="field-area">Area (ha)</Label>
+            <div className="flex w-36 flex-col gap-1.5">
+              <Label htmlFor="field-area">Size (hectares)</Label>
               <Input
                 id="field-area"
                 required
@@ -188,8 +167,8 @@ export default function FarmDetailPage() {
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="field-boundary">Boundary (GeoJSON)</Label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="field-boundary">Boundary (map outline)</Label>
               {farmLocation && (
                 <Button
                   type="button"
@@ -201,7 +180,7 @@ export default function FarmDetailPage() {
                     )
                   }
                 >
-                  Insert a square here
+                  Fill a square around the farm
                 </Button>
               )}
             </div>
@@ -214,6 +193,10 @@ export default function FarmDetailPage() {
               onChange={(event) => setBoundary(event.target.value)}
               placeholder={EXAMPLE_POLYGON}
             />
+            <p className="text-xs text-muted-foreground">
+              The outline is written as map coordinates (longitude, latitude). The button above
+              fills it in for you.
+            </p>
           </div>
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -221,7 +204,7 @@ export default function FarmDetailPage() {
             </p>
           )}
           <Button type="submit" disabled={busy} className="w-fit">
-            {busy ? "Recording…" : "Record field"}
+            {busy ? "Adding…" : "Add field"}
           </Button>
         </form>
       </section>

@@ -11,11 +11,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Flame,
+  House,
   LogOut,
   Satellite,
   Sprout,
   TriangleAlert,
-  Waypoints,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,11 +28,11 @@ const NAV_ITEMS: ReadonlyArray<{
   label: string;
   icon: LucideIcon;
 }> = [
-  { href: "/dashboard", label: "Overview", icon: Waypoints },
-  { href: "/farms", label: "Farms", icon: Sprout },
+  { href: "/dashboard", label: "Home", icon: House },
+  { href: "/farms", label: "My farms", icon: Sprout },
   { href: "/fires", label: "Fire watch", icon: Flame },
   { href: "/alerts", label: "Alerts", icon: TriangleAlert },
-  { href: "/ingestion", label: "Data intake", icon: Satellite },
+  { href: "/ingestion", label: "Get data", icon: Satellite },
 ];
 
 function NavLink({

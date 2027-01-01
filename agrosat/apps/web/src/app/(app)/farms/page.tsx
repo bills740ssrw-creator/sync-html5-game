@@ -33,7 +33,7 @@ export default function FarmsPage() {
       setCountry("");
       reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Creating the farm failed.");
+      setError(cause instanceof Error ? cause.message : "Adding the farm failed.");
     } finally {
       setBusy(false);
     }
@@ -42,8 +42,8 @@ export default function FarmsPage() {
   return (
     <div>
       <PageHeader
-        title="Farms"
-        lede="Each farm holds its fields, their observations and their fire watch."
+        title="My farms"
+        lede="A farm is the land you manage. Add a field inside it so NASA's weather and fire readings can be matched to your plot."
       />
 
       <section className="mb-10">
@@ -54,8 +54,8 @@ export default function FarmsPage() {
           </p>
         )}
         {resource.kind === "ready" && resource.data.items.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No farms yet. Record the first one below.
+          <p className="rounded-md border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+            No farms yet. Add your first farm below.
           </p>
         )}
         {resource.kind === "ready" &&
@@ -76,10 +76,10 @@ export default function FarmsPage() {
       </section>
 
       <section aria-label="Add a farm" className="max-w-md">
-        <h2 className="mb-3 font-display text-xl tracking-tight">Record a farm</h2>
+        <h2 className="mb-3 font-display text-xl tracking-tight">Add a farm</h2>
         <form onSubmit={handleCreate} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="farm-name">Name</Label>
+            <Label htmlFor="farm-name">Farm name</Label>
             <Input
               id="farm-name"
               required
@@ -89,7 +89,7 @@ export default function FarmsPage() {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="farm-country">Country code</Label>
+            <Label htmlFor="farm-country">Country (2 letters)</Label>
             <Input
               id="farm-country"
               required
@@ -107,7 +107,7 @@ export default function FarmsPage() {
             </p>
           )}
           <Button type="submit" disabled={busy} className="w-fit">
-            {busy ? "Recording…" : "Record farm"}
+            {busy ? "Adding…" : "Add farm"}
           </Button>
         </form>
       </section>
